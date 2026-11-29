@@ -15,7 +15,7 @@ corregir o extender este proyecto sin reconstruir el contexto.
 > **Advertencia importante para quien revise:**
 > - El **informe** (`docs/informe.pdf`) **sí incluye resultados**.
 > - La **presentación que se expone en clase** es `docs/presentacion_clase.pdf`
->   (fuente `docs/presentacion_clase.tex`, 15 páginas): solo sistema, reglas
+>   (fuente `docs/presentacion_clase.tex`, 14 páginas): solo sistema, reglas
 >   del CA y paralelización híbrida, que es lo que pidió el profesor. Sus
 >   slides son **copias** de `presentacion.tex`, no están enlazadas: editar
 >   **solo** `presentacion_clase.tex` para la clase.
@@ -751,14 +751,14 @@ usarlas para medir rendimiento. La tabla se midió sin perfil.
 
 ### 11.1 Entregables
 
-- `docs/informe.pdf` (15 páginas, fuente `docs/informe.tex`):
+- `docs/informe.pdf` (14 páginas, fuente `docs/informe.tex`):
   modelo, reglas, paralelización, validación, resultados, evolución temporal
   y apéndices. **Incluye resultados.**
-- `docs/presentacion_clase.pdf` (15 páginas, fuente
+- `docs/presentacion_clase.pdf` (14 páginas, fuente
   `docs/presentacion_clase.tex`): **versión que se presenta en clase**. Solo
-  el sistema, las reglas del CA y la paralelización híbrida (4 slides:
-  dos niveles, superpaso BSP, modelo de costo `w + h·g + L` aplicado y
-  dimensionamiento N=1024 para 4×8). Slides copiadas desde
+  el sistema, las reglas del CA y la paralelización híbrida (3 slides:
+  dos niveles, superpaso BSP, y "Por qué este diseño escala" con el modelo
+  de costo `w + h·g + L` aplicado y el dimensionamiento N=1024 para 4×8). Slides copiadas desde
   `presentacion.tex`; los cambios para la clase se hacen solo aquí.
 - `docs/presentacion.pdf` (29 páginas con divisores de sección, fuente
   `docs/presentacion.tex`):
