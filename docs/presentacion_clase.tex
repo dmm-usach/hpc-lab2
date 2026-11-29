@@ -289,8 +289,8 @@
   \end{columns}
 \end{frame}
 
-\begin{frame}{Cuánto cuesta un superpaso}
-  \begin{block}{Modelo de costo BSP aplicado a nuestro paso}
+\begin{frame}{Por qué este diseño escala}
+  \begin{block}{Costo de un superpaso (modelo BSP)}
     \[
       T_{\text{paso}} \;=\;
       \underbrace{\tfrac{N}{P}\,N^2\, t_c}_{w:\ \text{calcular (volumen)}}
@@ -300,51 +300,35 @@
       \underbrace{L}_{\text{barrera}}
     \]
   \end{block}
-  \begin{itemize}
-    \footnotesize
-    \item $t_c$: costo de actualizar una celda; $g$: costo por byte enviado;
-          $L$: costo de sincronizar.
-    \item El cálculo crece con el \alert{volumen} ($N^3$); la comunicación con
-          la \alert{superficie} ($N^2$).
-    \item Razón comunicación / cálculo $\;\approx\; \dfrac{2P}{N}$.
-  \end{itemize}
-  \begin{alertblock}{Idea clave}
-    \footnotesize
-    Mientras más grande el cubo, menos pesa la comunicación: el problema debe
-    ser grande para que $4\times8$ valga la pena.
-  \end{alertblock}
-\end{frame}
-
-\begin{frame}{Por qué un problema grande: $N=1024$}
-  \centering
-  \footnotesize
-  \begin{tabular}{lrr}
-    \toprule
-    $P=4$, $T=8$ & $N=256$ & $N=1024$ \\
-    \midrule
-    Comunicación / cálculo ($2P/N$) & 3.1\,\% & 0.8\,\% \\
-    Celdas por hilo & 0.5 M & 33.5 M \\
-    Halo enviado por proceso y paso & 133 KB & 2.1 MB \\
-    Memoria total (2 buffers) & 33 MB & 2.1 GB \\
-    \bottomrule
-  \end{tabular}
-  \vspace{4mm}
   \begin{columns}[T]
-    \begin{column}{0.48\textwidth}
-      \begin{block}{$N=256$}
+    \begin{column}{0.50\textwidth}
+      \begin{itemize}
         \footnotesize
-        Cada hilo tiene poco trabajo: la espera en la barrera pesa cada vez
-        más frente al cálculo.
-      \end{block}
+        \item El cálculo crece con el \alert{volumen}; la comunicación, con la
+              \alert{superficie}.
+        \item Comunicación / cálculo $\;\approx\; \dfrac{2P}{N}$.
+        \item Cubo más grande $\Rightarrow$ la comunicación pesa menos.
+      \end{itemize}
     \end{column}
-    \begin{column}{0.48\textwidth}
-      \begin{block}{$N=1024$}
-        \footnotesize
-        Trabajo de sobra por hilo y comunicación despreciable:
-        \alert{exigente pero posible en un PC}.
-      \end{block}
+    \begin{column}{0.46\textwidth}
+      \centering
+      \footnotesize
+      \begin{tabular}{lrr}
+        \toprule
+        $4\times8$ & $N=256$ & $N=1024$ \\
+        \midrule
+        Comunicación / cálculo & 3.1\,\% & 0.8\,\% \\
+        Celdas por hilo & 0.5 M & 33.5 M \\
+        \bottomrule
+      \end{tabular}
     \end{column}
   \end{columns}
+  \vspace{2mm}
+  \begin{alertblock}{Propuesta}
+    \footnotesize
+    $N=1024$: trabajo de sobra para 32 hilos y comunicación despreciable,
+    con 2.1 GB de memoria. \alert{Exigente pero posible en un PC}.
+  \end{alertblock}
 \end{frame}
 
 \begin{frame}
