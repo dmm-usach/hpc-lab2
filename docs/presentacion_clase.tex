@@ -290,44 +290,43 @@
 \end{frame}
 
 \begin{frame}{Por qué este diseño escala}
-  \begin{block}{Costo de un superpaso (modelo BSP)}
-    \[
-      T_{\text{paso}} \;=\;
-      \underbrace{\tfrac{N}{P}\,N^2\, t_c}_{w:\ \text{calcular (volumen)}}
-      \;+\;
-      \underbrace{2\,(N+2)^2\, g}_{h\cdot g:\ \text{bordes (superficie)}}
-      \;+\;
-      \underbrace{L}_{\text{barrera}}
-    \]
+  \begin{block}{Modelo de costo BSP}
+    \centering
+    {\large $T_{\text{paso}} \approx w + h\,g + L$}\par
+    \vspace{1mm}
+    {\scriptsize Cálculo + comunicación + sincronización}\par
   \end{block}
   \begin{columns}[T]
-    \begin{column}{0.50\textwidth}
-      \begin{itemize}
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Relación entre cálculo y comunicación}
         \footnotesize
-        \item El cálculo crece con el \alert{volumen}; la comunicación, con la
-              \alert{superficie}.
-        \item Comunicación / cálculo $\;\approx\; \dfrac{2P}{N}$.
-        \item Cubo más grande $\Rightarrow$ la comunicación pesa menos.
-      \end{itemize}
+        El cálculo crece con el \textbf{volumen} ($N^3$), mientras que la
+        comunicación crece con la \textbf{superficie} ($N^2$).
+        \[
+          \frac{\text{Comunicación}}{\text{Cálculo}} \approx \frac{2P}{N}
+        \]
+      \end{block}
     \end{column}
-    \begin{column}{0.46\textwidth}
-      \centering
-      \footnotesize
-      \begin{tabular}{lrr}
-        \toprule
-        $4\times8$ & $N=256$ & $N=1024$ \\
-        \midrule
-        Comunicación / cálculo & 3.1\,\% & 0.8\,\% \\
-        Celdas por hilo & 0.5 M & 33.5 M \\
-        \bottomrule
-      \end{tabular}
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Comparación: 4 procesos $\times$ 8 hilos}
+        \centering
+        \footnotesize
+        \begin{tabular}{lrr}
+          \toprule
+          & $N=256$ & $N=1024$ \\
+          \midrule
+          Comunicación / cálculo & 3,1\,\% & 0,8\,\% \\
+          Celdas por hilo & 0,5 M & 33,5 M \\
+          \bottomrule
+        \end{tabular}
+      \end{block}
     \end{column}
   \end{columns}
-  \vspace{2mm}
   \begin{alertblock}{Propuesta}
     \footnotesize
-    $N=1024$: trabajo de sobra para 32 hilos y comunicación despreciable,
-    con 2.1 GB de memoria. \alert{Exigente pero posible en un PC}.
+    \textbf{$N=1024$:} mayor trabajo por hilo y menor proporción de
+    comunicación respecto del cálculo, con aproximadamente 2,1 GB de memoria
+    base.
   \end{alertblock}
 \end{frame}
 
