@@ -9,7 +9,7 @@
 \usepackage{booktabs}
 \usepackage{array}
 \usepackage{tikz}
-\usetikzlibrary{babel,arrows.meta,positioning}
+\usetikzlibrary{babel,arrows.meta,positioning,calc}
 \usepackage{listings}
 \graphicspath{{figs/}}
 
@@ -17,6 +17,11 @@
 \usecolortheme{seahorse}
 \setbeamertemplate{navigation symbols}{}
 \setbeamerfont{frametitle}{size=\large}
+
+% Ícono de check para listas de justificación
+\newcommand{\checkicon}{\tikz[baseline=-0.65ex]{
+  \draw[green!45!black,thick] (0,0) circle (0.15);
+  \draw[green!45!black,thick] (-0.075,0) -- (-0.02,-0.06) -- (0.08,0.065);}}
 
 % Divisor de sección: una slide con el título de la sección que comienza
 \setbeamertemplate{section page}{
@@ -289,45 +294,57 @@
   \end{columns}
 \end{frame}
 
-\begin{frame}{Por qué este diseño escala}
-  \begin{block}{Costo de un superpaso (modelo BSP)}
-    \[
-      T_{\text{paso}} \;=\;
-      \underbrace{\tfrac{N}{P}\,N^2\, t_c}_{w:\ \text{calcular (volumen)}}
-      \;+\;
-      \underbrace{2\,(N+2)^2\, g}_{h\cdot g:\ \text{bordes (superficie)}}
-      \;+\;
-      \underbrace{L}_{\text{barrera}}
-    \]
-  \end{block}
+\begin{frame}{Justificación del diseño híbrido}
+  \centering
+  {\usebeamercolor{block title}%
+  \begin{tikzpicture}[
+      tile/.style={fill=white!88!block title.bg, rounded corners=4pt,
+                   minimum width=0.29\textwidth, minimum height=1.05cm,
+                   align=center, text=block title.bg}]
+    \node[fill=block title.bg, rounded corners=6pt,
+          minimum width=\textwidth, minimum height=2.05cm] (panel) {};
+    \node[anchor=north west, text=white, font=\small]
+      at ([xshift=3mm,yshift=-1.5mm]panel.north west) {Configuración propuesta};
+    \node[tile] at ([yshift=-3mm]panel.center -| {$(panel.west)!0.17!(panel.east)$})
+      {{\LARGE\bfseries 4}\\[0.5mm]{\scriptsize Procesos BSPlib}};
+    \node[tile] at ([yshift=-3mm]panel.center)
+      {{\LARGE\bfseries 8}\\[0.5mm]{\scriptsize Hilos OpenMP}};
+    \node[tile] at ([yshift=-3mm]panel.center -| {$(panel.west)!0.83!(panel.east)$})
+      {{\LARGE\bfseries 1024}\\[0.5mm]{\scriptsize Celdas por lado}};
+  \end{tikzpicture}}
+
+  \vspace{1mm}
+  \raggedright
+  {\small\textbf{¿Por qué esta configuración?}}\par
+  \vspace{1mm}
   \begin{columns}[T]
-    \begin{column}{0.50\textwidth}
-      \begin{itemize}
-        \footnotesize
-        \item El cálculo crece con el \alert{volumen}; la comunicación, con la
-              \alert{superficie}.
-        \item Comunicación / cálculo $\;\approx\; \dfrac{2P}{N}$.
-        \item Cubo más grande $\Rightarrow$ la comunicación pesa menos.
-      \end{itemize}
-    \end{column}
-    \begin{column}{0.46\textwidth}
-      \centering
+    \begin{column}{0.32\textwidth}
       \footnotesize
-      \begin{tabular}{lrr}
-        \toprule
-        $4\times8$ & $N=256$ & $N=1024$ \\
-        \midrule
-        Comunicación / cálculo & 3.1\,\% & 0.8\,\% \\
-        Celdas por hilo & 0.5 M & 33.5 M \\
-        \bottomrule
-      \end{tabular}
+      \checkicon\ \textbf{Distribución equilibrada del trabajo}\par
+      \vspace{0.5mm}
+      Cada proceso administra 256 capas del cubo y utiliza 8 hilos para
+      procesarlas en paralelo.
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \footnotesize
+      \checkicon\ \textbf{Comunicación limitada a los bordes}\par
+      \vspace{0.5mm}
+      Los procesos intercambian únicamente las capas fronterizas necesarias,
+      evitando transferir bloques completos.
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \footnotesize
+      \checkicon\ \textbf{Carga computacional y memoria}\par
+      \vspace{0.5mm}
+      Aproximadamente 33,5 millones de celdas por hilo y 2,1 GB de memoria
+      base estimada para dos arreglos de estados.
     \end{column}
   \end{columns}
-  \vspace{2mm}
+  \vspace{1mm}
   \begin{alertblock}{Propuesta}
     \footnotesize
-    $N=1024$: trabajo de sobra para 32 hilos y comunicación despreciable,
-    con 2.1 GB de memoria. \alert{Exigente pero posible en un PC}.
+    Una simulación 3D exigente, con trabajo distribuido y comunicación
+    localizada, diseñada para ejecutarse en un PC con recursos suficientes.
   \end{alertblock}
 \end{frame}
 

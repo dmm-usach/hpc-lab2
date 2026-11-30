@@ -757,9 +757,11 @@ usarlas para medir rendimiento. La tabla se midió sin perfil.
 - `docs/presentacion_clase.pdf` (14 páginas, fuente
   `docs/presentacion_clase.tex`): **versión que se presenta en clase**. Solo
   el sistema, las reglas del CA y la paralelización híbrida (3 slides:
-  dos niveles, superpaso BSP, y "Por qué este diseño escala" con el modelo
-  de costo `w + h·g + L` aplicado y el dimensionamiento N=1024 para 4×8). Slides copiadas desde
-  `presentacion.tex`; los cambios para la clase se hacen solo aquí.
+  dos niveles, superpaso BSP y "Justificación del diseño híbrido" con la
+  configuración 4 procesos × 8 hilos, N=1024). El modelo de costo
+  `w + h·g + L` y la razón 2P/N quedan en el informe y como respuesta oral.
+  Slides copiadas desde `presentacion.tex`; los cambios para la clase se
+  hacen solo aquí.
 - `docs/presentacion.pdf` (29 páginas con divisores de sección, fuente
   `docs/presentacion.tex`):
   **propuesta** con problema, modelo, decisiones, plan de validación, plan de
