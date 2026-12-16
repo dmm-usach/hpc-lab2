@@ -39,7 +39,7 @@
 }
 
 \title[Gas 3D con LGA híbrido]{Expansión de un gas 3D con autómata celular\\y paralelismo híbrido BSPlib + OpenMP}
-\subtitle{Sistema, reglas del autómata y paralelización híbrida}
+\subtitle{Sistema, reglas, paralelización híbrida y resultados finales}
 \author[Ahumada, Muñoz]{Gonzalo Ahumada \and Daniel Muñoz}
 \institute[USACH]{Laboratorio 2 --- High Performance Computing\\[1mm]
            Universidad de Santiago de Chile}
@@ -59,8 +59,8 @@
   \begin{itemize}
     \item Simular la \alert{expansión de un gas en 3D} sobre una malla cúbica.
     \item Usar un \alert{autómata celular} con reglas locales y estado finito.
-    \item Mostrar \alert{paralelismo híbrido}: procesos (BSPlib) + hilos
-          (OpenMP).
+    \item Implementar y evaluar \alert{paralelismo híbrido}: procesos
+          (BSPlib) + hilos (OpenMP).
     \item Requisitos del curso:
       \begin{itemize}
         \item C++, BSPlib para procesos y OpenMP para hilos,
@@ -304,7 +304,7 @@
     \node[fill=block title.bg, rounded corners=6pt,
           minimum width=\textwidth, minimum height=2.05cm] (panel) {};
     \node[anchor=north west, text=white, font=\small]
-      at ([xshift=3mm,yshift=-1.5mm]panel.north west) {Configuración propuesta};
+      at ([xshift=3mm,yshift=-1.5mm]panel.north west) {Configuración objetivo};
     \node[tile] at ([yshift=-3mm]panel.center -| {$(panel.west)!0.17!(panel.east)$})
       {{\LARGE\bfseries 4}\\[0.5mm]{\scriptsize Procesos BSPlib}};
     \node[tile] at ([yshift=-3mm]panel.center)
@@ -341,11 +341,171 @@
     \end{column}
   \end{columns}
   \vspace{1mm}
-  \begin{alertblock}{Propuesta}
+  \begin{alertblock}{Objetivo y alcance medido}
     \footnotesize
-    Una simulación 3D exigente, con trabajo distribuido y comunicación
-    localizada, diseñada para ejecutarse en un PC con recursos suficientes.
+    La configuración objetivo es $4\times8$ con $N=1024$ en un nodo de 32
+    hilos. En esta laptop medimos hasta $N=512$ (híbrido $2\times4$), con
+    comunicación $\sim1\%$ y memoria manejable; con VTK, $N=1024$ se acerca a
+    varios GB.
   \end{alertblock}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\section{Validación y resultados}
+% ---------------------------------------------------------------------------
+
+\begin{frame}{Validación: la física no depende de $P$}
+  \begin{columns}[T]
+    \begin{column}{0.52\textwidth}
+      \begin{itemize}
+        \footnotesize
+        \item \alert{Masa y momento} se conservan exactamente en $P=1,2,3,4$
+              (también si $P$ no divide a $N$).
+        \item Esfera $N=512$: $M=3\,298\,373$, $\Delta M=0$; momento inicial y
+              final idénticos.
+        \item Salida $P=1$ vs.\ $P=4$: archivos \texttt{.vti}
+              \alert{idénticos byte a byte} (esfera y cámara).
+        \item La suma de densidad del VTK coincide con la masa global.
+        \item Test de halos: 0 errores; test híbrido $4\times4$: todos los
+              ranks usan 4 hilos.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \begin{block}{Qué demuestra}
+        \footnotesize
+        La descomposición 1D, los halos BSP y el ensamblado de salida no
+        alteran la física: el resultado es independiente de la
+        configuración híbrida.
+      \end{block}
+      \begin{alertblock}{Invariantes}
+        \footnotesize
+        Estado entero + colisiones que conservan $(M,\vec{P})$: sin errores de
+        redondeo acumulados.
+      \end{alertblock}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Expansión de la cámara de dos presiones}
+  \centering
+  \includegraphics[height=0.70\textheight]{chamber_slices.png}\par
+  \vspace{1mm}
+  {\scriptsize Cámara $10{:}1$ con rampa de 8 celdas, $N=128$: la interfaz se
+  rompe y la onda de expansión avanza hacia la región de baja presión.}
+\end{frame}
+
+\begin{frame}{Rendimiento híbrido medido ($N=512$, 200 pasos)}
+  \centering
+  \scriptsize
+  \begin{tabular}{rrrrr}
+    \toprule
+    $P$ & $T$ & hilos totales & tiempo (s) & speedup vs $1\times1$ \\
+    \midrule
+    1 & 1  & 1  & 173.99 & 1.00 \\
+    1 & 2  & 2  & 93.45  & 1.86 \\
+    1 & 4  & 4  & 51.94  & 3.35 \\
+    1 & 8  & 8  & 32.51  & \textbf{5.35} \\
+    1 & 16 & 16 & 33.56  & 5.18 \\
+    2 & 2  & 4  & 57.53  & 3.02 \\
+    2 & 4  & 8  & 33.09  & 5.26 \\
+    2 & 8  & 16 & 38.02  & 4.58 \\
+    4 & 2  & 8  & 38.76  & 4.49 \\
+    4 & 4  & 16 & 35.17  & 4.95 \\
+    8 & 1  & 8  & 38.10  & 4.57 \\
+    8 & 2  & 16 & 40.42  & 4.30 \\
+    \bottomrule
+  \end{tabular}
+  \vspace{3mm}
+  \begin{block}{Condiciones}
+    \footnotesize
+    Ryzen 7 PRO 4750U (8 núcleos / 16 hilos), Docker, sin VTK,
+    \texttt{--bind-to none}. Masa conservada en todas las corridas.
+  \end{block}
+\end{frame}
+
+\begin{frame}{Lectura del paralelismo híbrido}
+  \begin{columns}[T]
+    \begin{column}{0.56\textwidth}
+      \centering
+      \includegraphics[width=\textwidth]{scaling.png}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{itemize}
+        \footnotesize
+        \item El problema es \alert{memory-bound}: $1\times8$ llega a
+              $5.35\times$ sobre 8 núcleos físicos.
+        \item En un nodo, \alert{OpenMP puro} sigue siendo el mejor tiempo.
+        \item A igualdad de 8 hilos totales, el híbrido $2\times4$
+              ($5.26\times$) casi empata con $1\times8$ ($5.35\times$) y
+              \alert{supera al MPI puro} $8\times1$ ($4.57\times$).
+        \item $4\times4$ y $2\times8$ (16 hilos) no mejoran: SMT no duplica
+              núcleos y la barrera pesa más; $8\times2$ cae a $4.30\times$.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Por qué el tamaño importa para el híbrido}
+  \begin{columns}[T]
+    \begin{column}{0.50\textwidth}
+      \centering
+      \includegraphics[width=\textwidth]{comm_fraction.png}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{itemize}
+        \footnotesize
+        \item $N=256$: $2\times4$ daba $3.32\times$ vs.\ $5.72\times$ de
+              $1\times8$; la capa de procesos parecía solo un costo.
+        \item $N=512$: $2\times4$ sube a $5.26\times$ y la comunicación baja a
+              $\sim1\%$ del tiempo.
+        \item El modelo lo predice: comunicación/cómputo $\approx 2P/N$.
+        \item $4\times2$ ($12.6\%$) y $8\times1$ ($6.5\%$) muestran que tener
+              muchos procesos con poco trabajo por rank castiga la barrera BSP.
+        \item Con más nodos o mallas mayores, la capa de procesos pasa de ser
+              un costo a ser \alert{necesaria}; en un solo nodo, $2\times4$ es
+              la configuración híbrida razonable.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\section{Conclusiones}
+% ---------------------------------------------------------------------------
+
+\begin{frame}{Conclusiones}
+  \begin{itemize}
+    \footnotesize
+    \item Se implementó un autómata celular LGA 3D con reglas locales que
+          conservan masa y momento exactamente, con mapeo físico a neón y dos
+          geometrías iniciales.
+    \item El esquema híbrido BSPlib + OpenMP funciona de extremo a extremo:
+          descomposición 1D, halos por superpaso BSP, OpenMP sobre el interior
+          y salida VTK ensamblada; la salida paralela es idéntica byte a byte
+          a la serial.
+    \item El tamaño experimental es clave: con $N=512$ el trabajo por hilo es
+          suficiente para que $2\times4$ ($5.26\times$) compita con OpenMP puro
+          ($5.35\times$), supere al MPI puro $8\times1$ ($4.57\times$) y la
+          comunicación sea $\sim1\%$.
+    \item En esta laptop ($8$ núcleos), OpenMP puro gana el tiempo mínimo,
+          mientras que la capa de procesos se vuelve necesaria al escalar a
+          más nodos o tamaños mayores.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Limitaciones y trabajo futuro}
+  \begin{itemize}
+    \footnotesize
+    \item Probar el objetivo $4\times8$ en un nodo de 32 hilos o en un clúster
+          y completar \emph{weak scaling}.
+    \item Explotar $N=1024$ sin VTK en un nodo con memoria suficiente:
+          $2.1$ GB para buffers y comunicación $<1\%$ del cómputo.
+    \item Agregar paredes reflectantes para un recipiente cerrado.
+    \item Extender a un LGA térmico (partícula en reposo, energía) para
+          capturar enfriamiento adiabático.
+    \item Exportar presión y velocidad al VTK y optimizar el streaming
+          (vectorización, eliminar ramas, descomposición 2D/3D).
+  \end{itemize}
 \end{frame}
 
 \begin{frame}

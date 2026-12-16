@@ -97,23 +97,24 @@ def save_chamber_profile():
 
 
 def save_scaling():
-    # N=256, 200 pasos, laptop 8C/16T (Docker), sin VTK.
+    # N=512, 200 pasos, laptop 8C/16T (Docker), sin VTK.
     data = [
-        ("1×1", 1, 1, 1, 21.268646, 0.010274),
-        ("1×2", 1, 2, 2, 11.114637, 0.010950),
-        ("1×4", 1, 4, 4, 6.187174, 0.012324),
-        ("1×8", 1, 8, 8, 3.717493, 0.019234),
-        ("1×16", 1, 16, 16, 4.040582, 0.016197),
-        ("2×4", 2, 4, 8, 6.404070, 0.790496),
-        ("4×2", 4, 2, 8, 6.760879, 3.049404),
-        ("4×4", 4, 4, 16, 4.057614, 0.298536),
-        ("8×2", 8, 2, 16, 4.182729, 0.418648),
+        ("1×1", 1, 1, 1, 173.985995, 0.052463),
+        ("1×2", 1, 2, 2, 93.449018, 0.057426),
+        ("1×4", 1, 4, 4, 51.940979, 0.058579),
+        ("1×8", 1, 8, 8, 32.511121, 0.094842),
+        ("1×16", 1, 16, 16, 33.558825, 0.062355),
+        ("2×4", 2, 4, 8, 33.092350, 0.347587),
+        ("2×8", 2, 8, 16, 38.021352, 1.241483),
+        ("4×2", 4, 2, 8, 38.756247, 4.875211),
+        ("4×4", 4, 4, 16, 35.172286, 1.313433),
+        ("8×1", 8, 1, 8, 38.101570, 2.479270),
+        ("8×2", 8, 2, 16, 40.416157, 3.948521),
     ]
     base = data[0][4]
     labels = [d[0] for d in data]
     times = [d[4] for d in data]
     threads = [d[3] for d in data]
-    comm = [d[5] for d in data]
     cmap = {1: "tab:blue", 2: "tab:red", 4: "tab:orange", 8: "tab:green"}
     colors = [cmap[d[1]] for d in data]
 
@@ -121,18 +122,31 @@ def save_scaling():
                                    constrained_layout=True)
     ax1.bar(labels, times, color=colors)
     ax1.set_ylabel("tiempo del loop [s]")
-    ax1.set_title("N=256, 200 pasos (laptop 8C/16T)")
+    ax1.set_title("N=512, 200 pasos (laptop 8C/16T)")
     ax1.tick_params(axis="x", rotation=45)
     ax1.grid(axis="y", alpha=0.3)
     for i, t in enumerate(times):
-        ax1.text(i, t + 0.3, f"{t:.2f}", ha="center", fontsize=8)
+        ax1.text(i, t + 2.5, f"{t:.1f}", ha="center", fontsize=8)
 
     speed = [base / t for t in times]
     ax2.plot([1, 16], [1, 16], "k--", lw=1, label="ideal lineal")
     ax2.scatter(threads, speed, c=colors, s=65, zorder=3)
+    offsets = {
+        "1×1": (4, 4),
+        "1×2": (4, 4),
+        "1×4": (4, 4),
+        "1×8": (-10, 10),
+        "1×16": (-36, 8),
+        "2×4": (-34, -12),
+        "2×8": (-34, -12),
+        "4×2": (6, -14),
+        "4×4": (-36, 4),
+        "8×1": (6, 4),
+        "8×2": (6, -14),
+    }
     for d, s in zip(data, speed):
         ax2.annotate(d[0], (d[3], s), textcoords="offset points",
-                     xytext=(4, 4), fontsize=8)
+                     xytext=offsets.get(d[0], (4, 4)), fontsize=8)
     ax2.set_xlabel("hilos totales (P×T)")
     ax2.set_ylabel("speedup vs 1×1")
     ax2.set_xlim(0, 17)
@@ -148,10 +162,11 @@ def save_scaling():
     frac = [100.0 * d[5] / d[4] for d in sel]
     ax.bar([d[0] for d in sel], frac, color=[cmap[d[1]] for d in sel])
     ax.set_ylabel("comunicación / tiempo [%]")
-    ax.set_title("Costo de bsp_sync + halos")
+    ax.set_title("Costo de bsp_sync + halos (N=512)")
+    ax.set_ylim(0, max(frac) * 1.18)
     ax.grid(axis="y", alpha=0.3)
     for i, f in enumerate(frac):
-        ax.text(i, f + 1.0, f"{f:.1f}%", ha="center", fontsize=8)
+        ax.text(i, f + 0.3, f"{f:.1f}%", ha="center", fontsize=8)
     fig.savefig(os.path.join(OUT, "comm_fraction.png"), dpi=180)
     plt.close(fig)
 

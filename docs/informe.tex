@@ -429,29 +429,36 @@ decir $133$ KB por paso. Con $P=4$, el total es $0.53$ MB por paso
 ($0.53$ GB en 1000 pasos). El volumen local por rank es
 $n_xN^2\approx4.2$ MB, así que la comunicación representa cerca del $3\%$ del
 volumen local por paso; el costo dominante es la latencia de la barrera y el
-alltoall de BSPonMPI, no el ancho de banda.
+alltoall de BSPonMPI, no el ancho de banda. Con $N=512$ (el tamaño medido en
+esta laptop), cada cara mide $264$ KB y cada rank envía $528$ KB por paso
+frente a un volumen local de $33.5$ MB; la comunicación observada en $2\times4$
+baja a $\approx1\%$ del tiempo de loop.
 
-\paragraph{Tamaño propuesto para $4\times8$.}
+\paragraph{Tamaño del experimento y objetivo $4\times8$.}
 Con $N=256$ y $4\times8=32$ hilos, cada hilo procesa apenas medio millón de
 celdas por paso, por lo que el término fijo $l$ (la barrera) gana peso frente
-al cómputo. Para que la configuración $4\times8$ se justifique se propone
+al cómputo. En esta laptop usamos $N=512$ como tamaño principal: cada hilo
+recibe $4.2$ millones de celdas y las dos mallas ocupan $\approx260$ MiB, un
+tamaño manejable que ya muestra la ventaja relativa de la capa híbrida. Para
+que la configuración $4\times8$ se justifique en un nodo de 32 hilos se propone
 $N=1024$ (tabla~\ref{tab:sizing}): la comunicación baja a menos del $1\%$ del
 cómputo y cada hilo recibe $33.5$ millones de celdas, con una memoria total de
-$2.1$ GB, exigente pero posible en un PC.
+$2.1$ GB; sin embargo, al escribir VTK se agregan varios GB de buffers
+temporales, por lo que no se usó como primer caso en esta máquina.
 
 \begin{table}[H]
 \centering
 \caption{Dimensionamiento para $P=4$ procesos y $T=8$ hilos, según
 la ecuación~\eqref{eq:razon}.}
 \label{tab:sizing}
-\begin{tabular}{lrr}
+\begin{tabular}{lrrr}
 \toprule
- & $N=256$ & $N=1024$ \\
+ & $N=256$ & $N=512$ & $N=1024$ \\
 \midrule
-Comunicación / cómputo ($2P/N$) & $3.1\%$ & $0.8\%$ \\
-Celdas por hilo & $0.5$ M & $33.5$ M \\
-Halo enviado por proceso y paso & $133$ KB & $2.1$ MB \\
-Memoria total (2 buffers) & $33$ MB & $2.1$ GB \\
+Comunicación / cómputo ($2P/N$) & $3.1\%$ & $1.6\%$ & $0.8\%$ \\
+Celdas por hilo & $0.5$ M & $4.2$ M & $33.5$ M \\
+Halo enviado por proceso y paso & $133$ KB & $528$ KB & $2.1$ MB \\
+Memoria total (2 buffers) & $33$ MB & $268$ MB & $2.1$ GB \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -553,26 +560,33 @@ y la compresión hacia la derecha.}
 
 \subsection{Rendimiento}
 
-La tabla~\ref{tab:perf} resume el tiempo del loop para $N=256$ y $200$ pasos en
-una laptop AMD Ryzen 7 PRO 4750U (8 núcleos, 16 hilos), dentro de Docker.
+La tabla~\ref{tab:perf} resume el tiempo del loop para $N=512$ y $200$ pasos en
+una laptop AMD Ryzen 7 PRO 4750U (8 núcleos, 16 hilos), dentro de Docker y sin
+VTK. Se eligió $N=512$ en lugar de $N=256$ porque la carga por hilo es
+suficiente para que el costo de la barrera BSP no eclipse el beneficio de la
+capa de procesos.
 
 \begin{table}[H]
 \centering
-\caption{Tiempo del loop y speedup relativo a $1\times1$.}
+\caption{Tiempo del loop y speedup relativo a $1\times1$ ($N=512$, 200 pasos,
+sin VTK).}
 \label{tab:perf}
 \begin{tabular}{rrrrr}
 \toprule
 $P$ & $T$ & hilos totales & tiempo (s) & speedup \\
 \midrule
-1 & 1  & 1  & 21.27 & 1.00 \\
-1 & 2  & 2  & 11.11 & 1.91 \\
-1 & 4  & 4  & 6.19  & 3.44 \\
-1 & 8  & 8  & 3.72  & 5.72 \\
-1 & 16 & 16 & 4.04  & 5.26 \\
-2 & 4  & 8  & 6.40  & 3.32 \\
-4 & 2  & 8  & 6.76  & 3.15 \\
-4 & 4  & 16 & 4.06  & 5.24 \\
-8 & 2  & 16 & 4.18  & 5.09 \\
+1 & 1  & 1  & 173.99 & 1.00 \\
+1 & 2  & 2  & 93.45  & 1.86 \\
+1 & 4  & 4  & 51.94  & 3.35 \\
+1 & 8  & 8  & 32.51  & \textbf{5.35} \\
+1 & 16 & 16 & 33.56  & 5.18 \\
+2 & 2  & 4  & 57.53  & 3.02 \\
+2 & 4  & 8  & 33.09  & 5.26 \\
+2 & 8  & 16 & 38.02  & 4.58 \\
+4 & 2  & 8  & 38.76  & 4.49 \\
+4 & 4  & 16 & 35.17  & 4.95 \\
+8 & 1  & 8  & 38.10  & 4.57 \\
+8 & 2  & 16 & 40.42  & 4.30 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -580,9 +594,10 @@ $P$ & $T$ & hilos totales & tiempo (s) & speedup \\
 \begin{figure}[H]
 \centering
 \includegraphics[width=\textwidth]{scaling.png}
-\caption{Tiempo y speedup. El problema es \emph{memory-bound}: en un solo nodo
-el mejor resultado es OpenMP puro ($1\times8$); los procesos agregan el costo
-de la barrera BSP.}
+\caption{Tiempo y speedup para $N=512$, 200 pasos. El problema es
+\emph{memory-bound}: en un solo nodo el menor tiempo es OpenMP puro
+($1\times8$), pero el híbrido $2\times4$ queda a 1.8\% y supera al MPI puro
+$8\times1$.}
 \label{fig:scaling}
 \end{figure}
 
@@ -626,19 +641,25 @@ ancho RMS y fracción de masa con $x\ge 0.25N$.}
 \begin{itemize}[leftmargin=*]
   \item El problema es \emph{memory-bound}: el streaming y la tabla de colisión
         dominan; agregar hilos ayuda hasta saturar los 8 núcleos físicos.
-  \item En un solo nodo, OpenMP puro ($1\times8$) es apenas mejor que
-        $4\times4$; la capa de procesos no reduce el tiempo porque el
-        \texttt{bsp\_sync}/alltoall de BSPonMPI compensa la división del
-        trabajo.
-  \item La fracción de comunicación es baja en $4\times4$ ($\approx7\%$) pero
-        alta en $4\times2$ ($\approx45\%$), donde hay poco trabajo por rank.
+  \item En un solo nodo, OpenMP puro ($1\times8$) logra el mejor tiempo
+        (5.35×). El híbrido $2\times4$ alcanza 5.26× (1.8\% más lento) y
+        supera al MPI puro $8\times1$ (4.57×): la capa de procesos aporta
+        cuando el trabajo por rank es suficiente.
+  \item El tamaño del experimento es decisivo: con $N=256$, $2\times4$ quedaba
+        en 3.32× frente a 5.72× de $1\times8$, porque la barrera BSP pesaba
+        demasiado; con $N=512$ la fracción de comunicación de $2\times4$ baja
+        a $\approx1\%$ del loop. En $4\times2$ ($\approx12.6\%$) y $8\times1$
+        ($\approx6.5\%$) todavía hay demasiados procesos con poco trabajo por
+        rank.
+  \item Los 16 hilos lógicos no mejoran: $1\times16$ (5.18×), $4\times4$
+        (4.95×), $2\times8$ (4.58×) y $8\times2$ (4.30×) confirman que SMT no
+        duplica núcleos físicos y que la barrera pesa más.
   \item El objetivo $4\times8$ requiere un nodo de 32 hilos; en esta laptop
-        $4\times4$ es la configuración híbrida razonable.
-  \item Estos resultados usan $N=256$, donde cada hilo tiene poco trabajo y la
-        barrera pesa. Según la ecuación~\eqref{eq:razon}, con $N=1024$ la
-        comunicación cae a menos del $1\%$ del cómputo
-        (tabla~\ref{tab:sizing}); es el tamaño propuesto para evaluar
-        $4\times8$.
+        $2\times4$ es la configuración híbrida razonable.
+  \item Según la ecuación~\eqref{eq:razon}, con $N=1024$ la comunicación cae a
+        menos del $1\%$ del cómputo (tabla~\ref{tab:sizing}); es el tamaño
+        propuesto para evaluar $4\times8$ en un nodo de 32 hilos, aunque el
+        VTK agregue varios GB de memoria.
   \item La comparación byte a byte serial/paralelo es una validación fuerte de
         la corrección del esquema híbrido.
 \end{itemize}
@@ -730,8 +751,9 @@ docker build -t hpc-lab2:latest -f docker/Dockerfile .
 ./scripts/docker_shell.sh bash -lc 'mpirun -np 4 --bind-to none ./build/hello 4'
 ./scripts/docker_shell.sh bash -lc 'mpirun -np 4 --bind-to none ./build/halo_test 4'
 
-# scaling
-N=256 STEPS=200 P_VALUES="1 2 4 8" T_VALUES="1 2 4 8" \
+# scaling hibrido principal (N=512, sin VTK)
+N=512 STEPS=200 \
+  CONFIGS="1x1 1x2 1x4 1x8 1x16 2x2 2x4 2x8 4x2 4x4 8x1 8x2" \
   ./scripts/docker_shell.sh bash -lc './scripts/scaling.sh'
 
 # figuras (requiere los .vti y los CSV en data/figs)

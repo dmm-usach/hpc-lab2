@@ -19,9 +19,9 @@ Documentos:
 - [`docs/informe.pdf`](docs/informe.pdf) — informe con modelo, validación y
   resultados.
 - [`docs/presentacion_clase.pdf`](docs/presentacion_clase.pdf) — **presentación
-  para la clase** (14 páginas): solo lo que pidió el profesor, es decir el
-  sistema, las reglas del autómata y la paralelización híbrida. **Es la
-  versión que se presenta.**
+  final para la clase**: sistema, reglas del autómata, paralelización híbrida,
+  validación, resultados medidos (`N=512`) y conclusiones. **Es la versión que
+  se presenta.**
 - [`docs/presentacion.pdf`](docs/presentacion.pdf) — presentación completa de la
   propuesta (29 páginas: además incluye validación, experimentos, riesgos y
   alternativas). Queda como referencia.
@@ -231,26 +231,45 @@ Genera:
 
 ## Rendimiento medido (referencia)
 
-Laptop AMD Ryzen 7 PRO 4750U (8 núcleos / 16 hilos), `N=256`, 200 pasos,
+Laptop AMD Ryzen 7 PRO 4750U (8 núcleos / 16 hilos), `N=512`, 200 pasos,
 sin VTK, dentro de Docker:
 
 | P | T | hilos totales | tiempo (s) | speedup vs 1×1 |
 |---|---|---:|---:|---:|
-| 1 | 1 | 1 | 21.27 | 1.00 |
-| 1 | 2 | 2 | 11.11 | 1.91 |
-| 1 | 4 | 4 | 6.19 | 3.44 |
-| 1 | 8 | 8 | 3.72 | 5.72 |
-| 1 | 16 | 16 | 4.04 | 5.26 |
-| 2 | 4 | 8 | 6.40 | 3.32 |
-| 4 | 2 | 8 | 6.76 | 3.15 |
-| 4 | 4 | 16 | 4.06 | 5.24 |
-| 8 | 2 | 16 | 4.18 | 5.09 |
+| 1 | 1 | 1 | 173.99 | 1.00 |
+| 1 | 2 | 2 | 93.45 | 1.86 |
+| 1 | 4 | 4 | 51.94 | 3.35 |
+| 1 | 8 | 8 | 32.51 | **5.35** |
+| 1 | 16 | 16 | 33.56 | 5.18 |
+| 2 | 2 | 4 | 57.53 | 3.02 |
+| 2 | 4 | 8 | 33.09 | 5.26 |
+| 2 | 8 | 16 | 38.02 | 4.58 |
+| 4 | 2 | 8 | 38.76 | 4.49 |
+| 4 | 4 | 16 | 35.17 | 4.95 |
+| 8 | 1 | 8 | 38.10 | 4.57 |
+| 8 | 2 | 16 | 40.42 | 4.30 |
 
-Lectura: el problema es **memory-bound** y en un solo nodo de 8 núcleos el
-mejor resultado es OpenMP puro (1×8). Los procesos no mejoran el tiempo en un
-nodo porque el costo de `bsp_sync`/alltoall de BSPonMPI compensa la división
-del trabajo. La capa de procesos se justifica al cruzar nodos o con mallas más
-grandes. Para el objetivo 4×8 hace falta un nodo de 32 hilos.
+Lectura: el experimento usa `N=512` (dos mallas locales de ~260 MiB) para que
+la carga sea representativa: con `N=256` el trabajo por hilo era tan chico que
+la barrera BSP dominaba y `2×4` quedaba en 3.32× frente a 5.72× de `1×8`. Con
+`N=512`, en cambio, `2×4` (procesos + hilos) alcanza 5.26× y queda a 1.8% de
+OpenMP puro `1×8`, además de superar claramente al MPI puro `8×1` (4.57×).
+La fracción de comunicación de `2×4` baja a ~1% del tiempo de loop, coherente
+con el modelo `comunicación/cómputo ≈ 2P/N`.
+
+En esta laptop de 8 núcleos el mejor tiempo absoluto sigue siendo OpenMP puro
+(`1×8`): los 16 hilos lógicos no duplican núcleos físicos y `4×4`/`2×8` no
+mejoran por SMT + barrera. La capa de procesos ya es competitiva en un nodo y
+se vuelve necesaria al cruzar nodos o con mallas más grandes. Para el objetivo
+`4×8` hace falta un nodo de 32 hilos; `N=1024` queda como caso de estudio
+(`~2.1 GB` solo en las dos mallas y riesgo de varios GB al escribir VTK).
+
+Reproducir esta tabla:
+
+```bash
+N=512 STEPS=200 CONFIGS="1x1 1x2 1x4 1x8 1x16 2x2 2x4 2x8 4x2 4x4 8x1 8x2" \
+  ./scripts/scaling.sh
+```
 
 ## Estructura
 

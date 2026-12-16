@@ -717,30 +717,40 @@ cmp data/par1/g_00050.vti data/par4/g_00050.vti
 
 ## 10. Rendimiento
 
-Laptop 8C/16T, Docker, `N=256`, 200 pasos, sin VTK:
+Laptop 8C/16T, Docker, `N=512`, 200 pasos, sin VTK (tamaño principal; dos
+buffers locales ≈260 MiB):
 
 | P | T | hilos | tiempo (s) | speedup vs 1×1 |
 |---|---|---:|---:|---:|
-| 1 | 1 | 1 | 21.27 | 1.00 |
-| 1 | 2 | 2 | 11.11 | 1.91 |
-| 1 | 4 | 4 | 6.19 | 3.44 |
-| 1 | 8 | 8 | 3.72 | 5.72 |
-| 1 | 16 | 16 | 4.04 | 5.26 |
-| 2 | 4 | 8 | 6.40 | 3.32 |
-| 4 | 2 | 8 | 6.76 | 3.15 |
-| 4 | 4 | 16 | 4.06 | 5.24 |
-| 8 | 2 | 16 | 4.18 | 5.09 |
+| 1 | 1 | 1 | 173.99 | 1.00 |
+| 1 | 2 | 2 | 93.45 | 1.86 |
+| 1 | 4 | 4 | 51.94 | 3.35 |
+| 1 | 8 | 8 | 32.51 | 5.35 |
+| 1 | 16 | 16 | 33.56 | 5.18 |
+| 2 | 2 | 4 | 57.53 | 3.02 |
+| 2 | 4 | 8 | 33.09 | 5.26 |
+| 2 | 8 | 16 | 38.02 | 4.58 |
+| 4 | 2 | 8 | 38.76 | 4.49 |
+| 4 | 4 | 16 | 35.17 | 4.95 |
+| 8 | 1 | 8 | 38.10 | 4.57 |
+| 8 | 2 | 16 | 40.42 | 4.30 |
 
 Interpretación:
 
 - El problema es **memory-bound**.
-- En un solo nodo, el mejor tiempo es **OpenMP puro** (1×8); 1×16 no mejora
-  porque la máquina tiene 8 núcleos físicos y SMT no aporta.
-- La capa de procesos no mejora el tiempo en un solo nodo: el
-  `bsp_sync`/alltoall de BSPonMPI compensa la división.
-- La fracción de comunicación es ~7% en 4×4 y ~45% en 4×2 (poco trabajo por
-  rank).
-- El objetivo 4×8 requiere un nodo de 32 hilos.
+- En un solo nodo, el menor tiempo es **OpenMP puro** (1×8, 5.35×); 1×16 no
+  mejora porque la máquina tiene 8 núcleos físicos y SMT no aporta.
+- El experimento **debe ser suficientemente grande**: con `N=256`, 2×4 daba
+  3.32× vs 5.72× de 1×8 y la capa de procesos parecía solo un costo. Con
+  `N=512`, 2×4 sube a 5.26× (solo 1.8% más lento que 1×8) y supera al MPI puro
+  8×1 (4.57×); la comunicación de 2×4 baja a ≈1% del loop (modelo `2P/N`).
+- `4×2` (12.6% comm) y `8×1` (6.5% comm) muestran que tener demasiados
+  procesos con poco trabajo por rank castiga la barrera BSP.
+- Los 16 hilos lógicos no mejoran (1×16 5.18×, 4×4 4.95×, 2×8 4.58×, 8×2
+  4.30×).
+- El objetivo 4×8 requiere un nodo de 32 hilos; `N=1024` (~2.1 GB solo en
+  mallas) queda como propuesta para ese nodo, con cuidado por los buffers VTK.
+- Resultados guardados en `results/scaling_n512_s200_*.csv` (ignorado por git).
 
 **Ojo:** las corridas con `PROFILE_CSV` agregan un `bsp_sync` por paso; no
 usarlas para medir rendimiento. La tabla se midió sin perfil.
@@ -751,16 +761,16 @@ usarlas para medir rendimiento. La tabla se midió sin perfil.
 
 ### 11.1 Entregables
 
-- `docs/informe.pdf` (14 páginas, fuente `docs/informe.tex`):
+- `docs/informe.pdf` (16 páginas, fuente `docs/informe.tex`):
   modelo, reglas, paralelización, validación, resultados, evolución temporal
   y apéndices. **Incluye resultados.**
-- `docs/presentacion_clase.pdf` (14 páginas, fuente
-  `docs/presentacion_clase.tex`): **versión que se presenta en clase**. Solo
-  el sistema, las reglas del CA y la paralelización híbrida (3 slides:
-  dos niveles, superpaso BSP y "Justificación del diseño híbrido" con la
-  configuración 4 procesos × 8 hilos, N=1024). El modelo de costo
-  `w + h·g + L` y la razón 2P/N quedan en el informe y como respuesta oral.
-  Slides copiadas desde `presentacion.tex`; los cambios para la clase se
+- `docs/presentacion_clase.pdf` (23 páginas, fuente
+  `docs/presentacion_clase.tex`): **presentación final que se presenta en
+  clase**. Incluye sistema, reglas del CA, paralelización híbrida (dos
+  niveles, superpaso BSP y "Justificación del diseño híbrido" con la
+  configuración objetivo 4×8 / N=1024), validación, resultados medidos con
+  `N=512`, lectura del híbrido y conclusiones/trabajo futuro. Sus primeras
+  slides se copiaron desde `presentacion.tex`; los cambios para la clase se
   hacen solo aquí.
 - `docs/presentacion.pdf` (29 páginas con divisores de sección, fuente
   `docs/presentacion.tex`):
@@ -929,9 +939,10 @@ docker build -t hpc-lab2:latest -f docker/Dockerfile .
   'GEOM=chamber P_RATIO=10 RAMP=8 OMP_NUM_THREADS=4 \
    mpirun -np 4 --bind-to none ./build/gas 128 100 4 -1'
 
-# 5) scaling (sin VTK)
+# 5) scaling híbrido principal (sin VTK)
 ./scripts/docker_shell.sh bash -lc \
-  'N=256 STEPS=200 ./scripts/scaling.sh'
+  'N=512 STEPS=200 CONFIGS="1x1 1x2 1x4 1x8 1x16 2x2 2x4 2x8 4x2 4x4 8x1 8x2" \
+   ./scripts/scaling.sh'
 
 # 6) figuras de diseño
 python3 scripts/make_comm_figures.py
