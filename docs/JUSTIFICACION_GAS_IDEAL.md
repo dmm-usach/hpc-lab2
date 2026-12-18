@@ -123,9 +123,10 @@ c_s² = 1/3
 
 donde `ρ` es la densidad en partículas/celda y `p` en unidades lattice. Es un
 modelo **isotérmico**: todas las partículas tienen la misma rapidez y no hay
-ecuación de energía. En el límite hidrodinámico, las reglas de colisión
-conservan masa y momento y reproducen las ecuaciones de Navier–Stokes con una
-ecuación de estado de gas ideal (más correcciones propias del lattice).
+ecuación de energía. Las reglas de colisión conservan masa y momento, pero un
+lattice de 6 direcciones no es isótropo: a diferencia del modelo hexagonal FHP,
+**no reproduce las ecuaciones de Navier–Stokes**. Por eso la expansión se
+interpreta de forma cualitativa.
 
 Consecuencia: el modelo **no** captura el enfriamiento adiabático de una
 expansión real. Si el profesor pidiera una expansión adiabática, habría que

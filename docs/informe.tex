@@ -43,7 +43,7 @@
 \author{Gonzalo Ahumada y Daniel Muñoz\\[2mm]
 Laboratorio 2 --- High Performance Computing\\
 Universidad de Santiago de Chile}
-\date{\today}
+\date{21 de diciembre de 2026}
 
 \begin{document}
 
@@ -87,8 +87,8 @@ Los objetivos son:
         para reportar magnitudes físicas.
 \end{enumerate}
 
-El código está en C++17, usa BSPonMPI sobre OpenMPI y se compila con CMake.
-La documentación de traspaso para otra IA está en \texttt{AI\_HANDOFF.md}.
+El código está en C++17, usa BSPonMPI~\cite{bsponmpi} sobre OpenMPI y se
+compila con CMake.
 
 % ---------------------------------------------------------------------------
 \section{Modelo físico}
@@ -109,7 +109,7 @@ internos lo acercan al gas ideal, con
 La desviación de la idealidad se mide con el factor de compresibilidad
 $Z=p/(n k_B T)=1+B_2 n+\cdots$. A $1$ atm y $300$ K,
 $n=2.446\times10^{25}\,\text{m}^{-3}$ y $B_2(\text{Ne})\approx
-11.4\,\text{cm}^3/\text{mol}$, de modo que $B_2 n\approx 4.6\times10^{-4}$ y
+11.4\,\text{cm}^3/\text{mol}$~\cite{virial}, de modo que $B_2 n\approx 4.6\times10^{-4}$ y
 $Z\approx 1.00046$: la corrección es del orden del $0.05\%$.
 
 \begin{table}[H]
@@ -138,9 +138,10 @@ En el LGA de seis direcciones y velocidad unitaria,
 \end{equation}
 donde $\rho$ es la densidad en partículas por celda. El modelo es
 \textbf{isotérmico}: todas las partículas tienen la misma rapidez y no hay
-ecuación de energía. En el límite hidrodinámico, las reglas de colisión
-conservan masa y momento y reproducen las ecuaciones de Navier--Stokes con una
-ecuación de estado de gas ideal (más correcciones propias del retículo).
+ecuación de energía. Las reglas de colisión conservan masa y momento, pero un
+retículo de seis direcciones no es isótropo: a diferencia del modelo hexagonal
+FHP~\cite{fhp}, no reproduce las ecuaciones de Navier--Stokes. Por eso la
+expansión se interpreta de forma cualitativa y el foco está en el paralelismo.
 
 \subsection{Mapeo de unidades}
 
@@ -251,8 +252,10 @@ $10{:}1$. Con $w=8$ celdas y $\Delta x=1$ mm, el gradiente inicial es
 \end{equation}
 
 Los bordes son periódicos en $x$ (anillo entre procesos) y en $y,z$ (copia
-local). Esto es adecuado para estudiar \emph{scaling}; las paredes
-reflectantes quedan como trabajo futuro.
+local). Como consecuencia, la zona de alta presión limita con la de baja presión
+en la interfaz $x_i$ y también en $x=0$, que conecta con el extremo $x=N$: el
+gas se expande por ambos lados. Esto es adecuado para estudiar \emph{scaling};
+las paredes reflectantes quedan como trabajo futuro.
 
 % ---------------------------------------------------------------------------
 \section{Paralelización híbrida}
@@ -260,9 +263,9 @@ reflectantes quedan como trabajo futuro.
 
 \subsection{Modelo BSP y BSPlib}
 
-Se usa el modelo \emph{Bulk Synchronous Parallel} (BSP): la computación avanza
+Se usa el modelo \emph{Bulk Synchronous Parallel} (BSP)~\cite{valiant}: la computación avanza
 en superpasos, cada uno con una fase de cómputo local, una de comunicación y
-una barrera. La implementación es BSPlib sobre MPI (BSPonMPI). Cada rank
+una barrera. La implementación es BSPlib~\cite{bsplib} sobre MPI (BSPonMPI). Cada rank
 ejecuta el mismo programa SPMD; el número de procesos lo fija
 \texttt{mpirun -np P}.
 
@@ -372,8 +375,10 @@ el volumen interior se calcula localmente.}
 
 \subsection{Hilos}
 
-OpenMP paraleliza las fases de colisión, streaming, métricas y densidad con
-\texttt{\#pragma omp parallel for collapse(3)}. BSPlib no es thread-safe: todas
+OpenMP~\cite{openmp} paraleliza las fases de colisión, streaming, métricas y
+densidad con \texttt{\#pragma omp parallel for collapse(3) schedule(static)}.
+Como $x$ es el lazo externo, cada hilo recibe un grupo de capas contiguas en
+$x$ (figura~\ref{fig:hybrid}). BSPlib no es thread-safe: todas
 las llamadas van desde el hilo maestro, fuera de las regiones paralelas. El
 patrón es una región OpenMP por fase, con su barrera implícita, seguida de la
 comunicación serial.
@@ -381,8 +386,9 @@ comunicación serial.
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.82\textwidth]{hybrid_threads.png}
-\caption{Paralelismo híbrido: $P=4$ procesos y $T=4$ hilos. OpenMP reparte el
-interior; el hilo maestro ejecuta \texttt{bsp\_put} y \texttt{bsp\_sync}.}
+\caption{Paralelismo híbrido: $P=4$ procesos y $T=4$ hilos. Cada hilo (h0 a h3)
+toma un grupo de capas contiguas en $x$; las barras naranjas son los halos. El
+hilo maestro ejecuta \texttt{bsp\_put} y \texttt{bsp\_sync}.}
 \label{fig:hybrid}
 \end{figure}
 
@@ -422,7 +428,9 @@ cómputo crece con el \emph{volumen} del subdominio y la comunicación con su
   \frac{h}{w/t_c} \;=\; \frac{2\,(N+2)^2}{(N/P)\,N^2} \;\approx\; \frac{2P}{N}.
   \label{eq:razon}
 \end{equation}
-Mientras más grande es el cubo, menos pesa la comunicación frente al cómputo.
+Mientras más grande es el cubo, menos datos se envían por celda calculada. Esta
+razón compara cantidades (bytes enviados y celdas actualizadas), no tiempos: no
+incluye $g$, $l$ ni la espera en la barrera.
 
 Con $N=256$, cada cara mide $(N+2)^2=66.6$ KB; cada rank envía dos caras, es
 decir $133$ KB por paso. Con $P=4$, el total es $0.53$ MB por paso
@@ -430,19 +438,18 @@ decir $133$ KB por paso. Con $P=4$, el total es $0.53$ MB por paso
 $n_xN^2\approx4.2$ MB, así que la comunicación representa cerca del $3\%$ del
 volumen local por paso; el costo dominante es la latencia de la barrera y el
 alltoall de BSPonMPI, no el ancho de banda. Con $N=512$ (el tamaño medido en
-esta laptop), cada cara mide $264$ KB y cada rank envía $528$ KB por paso
-frente a un volumen local de $33.5$ MB; la comunicación observada en $2\times4$
-baja a $\approx1\%$ del tiempo de loop.
+esta laptop), cada cara mide $264$ KB y cada rank envía $528$ KB por paso, sin
+importar $P$; con $P=4$ el volumen local es de $33.5$ MB.
 
 \paragraph{Tamaño del experimento y objetivo $4\times8$.}
 Con $N=256$ y $4\times8=32$ hilos, cada hilo procesa apenas medio millón de
 celdas por paso, por lo que el término fijo $l$ (la barrera) gana peso frente
-al cómputo. En esta laptop usamos $N=512$ como tamaño principal: cada hilo
-recibe $4.2$ millones de celdas y las dos mallas ocupan $\approx260$ MiB, un
-tamaño manejable que ya muestra la ventaja relativa de la capa híbrida. Para
+al cómputo. En esta laptop usamos $N=512$ como tamaño principal: con 8 hilos en
+total, cada uno recibe $16.8$ millones de celdas, y las dos mallas ocupan
+$\approx260$ MiB, un tamaño manejable en esta máquina. Para
 que la configuración $4\times8$ se justifique en un nodo de 32 hilos se propone
-$N=1024$ (tabla~\ref{tab:sizing}): la comunicación baja a menos del $1\%$ del
-cómputo y cada hilo recibe $33.5$ millones de celdas, con una memoria total de
+$N=1024$ (tabla~\ref{tab:sizing}): la razón $2P/N$ baja a menos del $1\%$
+y cada hilo recibe $33.5$ millones de celdas, con una memoria total de
 $2.1$ GB; sin embargo, al escribir VTK se agregan varios GB de buffers
 temporales, por lo que no se usó como primer caso en esta máquina.
 
@@ -455,7 +462,7 @@ la ecuación~\eqref{eq:razon}.}
 \toprule
  & $N=256$ & $N=512$ & $N=1024$ \\
 \midrule
-Comunicación / cómputo ($2P/N$) & $3.1\%$ & $1.6\%$ & $0.8\%$ \\
+Bytes enviados / celdas ($2P/N$) & $3.1\%$ & $1.6\%$ & $0.8\%$ \\
 Celdas por hilo & $0.5$ M & $4.2$ M & $33.5$ M \\
 Halo enviado por proceso y paso & $133$ KB & $528$ KB & $2.1$ MB \\
 Memoria total (2 buffers) & $33$ MB & $268$ MB & $2.1$ GB \\
@@ -488,7 +495,7 @@ OMP_NUM_THREADS=4 mpirun -np 4 --bind-to none \
 \end{lstlisting}
 
 Con OpenMPI 4.x es obligatorio compilar con \texttt{-DOMPI\_SKIP\_MPICXX}
-(el \texttt{CMakeLists.txt} ya lo define). La opción \texttt{--bind-to none}
+(el \texttt{CMakeLists.txt} ya lo define). La opción \texttt{-{}-bind-to none}
 evita que OpenMPI ate cada rank a un núcleo y ahogue a los hilos.
 
 \subsection{Interfaz}
@@ -548,9 +555,10 @@ figura~\ref{fig:slices} muestra cortes de la cámara en cuatro tiempos.
 \begin{figure}[H]
 \centering
 \includegraphics[width=\textwidth]{chamber_slices.png}
-\caption{Cortes $z=N/2$ de la cámara $10{:}1$ con \texttt{RAMP=8}. La línea
-punteada marca la interfaz inicial. Se observa la rarefacción hacia la izquierda
-y la compresión hacia la derecha.}
+\caption{Cortes en torno a $z=N/2$ de la cámara $10{:}1$ con \texttt{RAMP=8} y
+$N=128$. La línea punteada marca la interfaz inicial. Como el borde en $x$ es
+periódico, el gas sale por ambos lados de la cámara y las dos ondas chocan cerca
+de $x=80$ mm: esa es la banda densa del paso 100.}
 \label{fig:slices}
 \end{figure}
 
@@ -562,9 +570,8 @@ y la compresión hacia la derecha.}
 
 La tabla~\ref{tab:perf} resume el tiempo del loop para $N=512$ y $200$ pasos en
 una laptop AMD Ryzen 7 PRO 4750U (8 núcleos, 16 hilos), dentro de Docker y sin
-VTK. Se eligió $N=512$ en lugar de $N=256$ porque la carga por hilo es
-suficiente para que el costo de la barrera BSP no eclipse el beneficio de la
-capa de procesos.
+VTK. Se eligió $N=512$ en lugar de $N=256$ para que cada hilo tuviera más
+trabajo por paso.
 
 \begin{table}[H]
 \centering
@@ -594,10 +601,9 @@ $P$ & $T$ & hilos totales & tiempo (s) & speedup \\
 \begin{figure}[H]
 \centering
 \includegraphics[width=\textwidth]{scaling.png}
-\caption{Tiempo y speedup para $N=512$, 200 pasos. El problema es
-\emph{memory-bound}: en un solo nodo el menor tiempo es OpenMP puro
-($1\times8$), pero el híbrido $2\times4$ queda a 1.8\% y supera al MPI puro
-$8\times1$.}
+\caption{Tiempo y speedup para $N=512$, 200 pasos. El menor tiempo es de solo
+OpenMP ($1\times8$); el híbrido $2\times4$ queda a $1.8\%$ y supera a usar solo
+procesos BSP ($8\times1$).}
 \label{fig:scaling}
 \end{figure}
 
@@ -605,7 +611,7 @@ $8\times1$.}
 \centering
 \includegraphics[width=0.62\textwidth]{comm_fraction.png}
 \caption{Fracción del tiempo de loop atribuida a comunicación (halos +
-\texttt{bsp\_sync}) en las configuraciones con $P>1$.}
+\texttt{bsp\_sync}) en las configuraciones con $P>1$, salvo $2\times2$.}
 \label{fig:comm}
 \end{figure}
 
@@ -613,10 +619,13 @@ $8\times1$.}
 
 El diagnóstico \texttt{PROFILE\_CSV} vuelca el perfil $\rho(x,t)$ y métricas
 globales por paso. La figura~\ref{fig:spacetime} muestra el diagrama
-espacio-temporal de la cámara: se ven la onda de rarefacción (izquierda), la
-interfaz y la compresión que viaja a la derecha. La
+espacio-temporal de la cámara. Una onda avanza desde la interfaz hacia la
+derecha y otra entra por el extremo derecho, a través del borde periódico. Se
+encuentran cerca de $x=80$ mm a los $80\,\mu$s, y la densidad vuelve a subir ahí
+hasta unas $2.7$ partículas/celda a los $140\,\mu$s. La
 figura~\ref{fig:metrics} resume densidad máxima del perfil, centro de masa,
-ancho RMS y fracción de masa que cruzó la interfaz. La animación de la
+ancho RMS y fracción de masa con $x\ge0.25N$, a la que el gas llega tanto por la
+interfaz como por el borde periódico. La animación de la
 evolución está en \texttt{docs/figs/evolution\_chamber.gif}.
 
 \begin{figure}[H]
@@ -639,27 +648,30 @@ ancho RMS y fracción de masa con $x\ge 0.25N$.}
 \subsection{Discusión}
 
 \begin{itemize}[leftmargin=*]
-  \item El problema es \emph{memory-bound}: el streaming y la tabla de colisión
-        dominan; agregar hilos ayuda hasta saturar los 8 núcleos físicos.
-  \item En un solo nodo, OpenMP puro ($1\times8$) logra el mejor tiempo
-        (5.35×). El híbrido $2\times4$ alcanza 5.26× (1.8\% más lento) y
-        supera al MPI puro $8\times1$ (4.57×): la capa de procesos aporta
-        cuando el trabajo por rank es suficiente.
-  \item El tamaño del experimento es decisivo: con $N=256$, $2\times4$ quedaba
-        en 3.32× frente a 5.72× de $1\times8$, porque la barrera BSP pesaba
-        demasiado; con $N=512$ la fracción de comunicación de $2\times4$ baja
-        a $\approx1\%$ del loop. En $4\times2$ ($\approx12.6\%$) y $8\times1$
-        ($\approx6.5\%$) todavía hay demasiados procesos con poco trabajo por
-        rank.
-  \item Los 16 hilos lógicos no mejoran: $1\times16$ (5.18×), $4\times4$
-        (4.95×), $2\times8$ (4.58×) y $8\times2$ (4.30×) confirman que SMT no
-        duplica núcleos físicos y que la barrera pesa más.
-  \item El objetivo $4\times8$ requiere un nodo de 32 hilos; en esta laptop
-        $2\times4$ es la configuración híbrida razonable.
-  \item Según la ecuación~\eqref{eq:razon}, con $N=1024$ la comunicación cae a
-        menos del $1\%$ del cómputo (tabla~\ref{tab:sizing}); es el tamaño
-        propuesto para evaluar $4\times8$ en un nodo de 32 hilos, aunque el
-        VTK agregue varios GB de memoria.
+  \item Agregar hilos ayuda hasta ocupar los 8 núcleos físicos: $1\times8$ logra
+        $5.35\times$, una eficiencia de $67\%$. No se midió la causa de esa
+        pérdida; puede influir que el procesador baje su frecuencia con todos
+        los núcleos activos y que los hilos compartan caché y memoria.
+  \item Con 8 hilos en total, el híbrido $2\times4$ alcanza $5.26\times$
+        ($1.8\%$ más lento que $1\times8$) y supera a usar solo procesos BSP,
+        $8\times1$ ($4.57\times$).
+  \item La comunicación es $\approx1.1\%$ del loop en $2\times4$, pero
+        $\approx12.6\%$ en $4\times2$. El volumen no lo explica: $4\times4$
+        envía lo mismo por proceso y marca $\approx3.7\%$. En $4\times2$ cada
+        proceso envía $106$ MB en los 200 pasos y la fase de comunicación toma
+        $4.9$ s, demasiado para ser solo copia: casi todo es espera en
+        \texttt{bsp\_sync}.
+  \item Un tamaño mayor no favorece siempre al híbrido. Al pasar de $N=256$ a
+        $N=512$, $2\times4$ sube de $3.32\times$ a $5.26\times$ y $4\times2$ de
+        $3.15\times$ a $4.49\times$, pero $4\times4$ baja de $5.24\times$ a
+        $4.95\times$ y $8\times2$ de $5.09\times$ a $4.30\times$.
+  \item Con 16 hilos no se mejora el tiempo de $1\times8$: $1\times16$
+        ($5.18\times$), $4\times4$ ($4.95\times$), $2\times8$ ($4.58\times$) y
+        $8\times2$ ($4.30\times$). La máquina tiene solo 8 núcleos físicos.
+  \item El objetivo $4\times8$ requiere un nodo de 32 hilos. El tamaño propuesto
+        es $N=1024$, con $2P/N$ menor que $1\%$ (tabla~\ref{tab:sizing}), aunque
+        el VTK agregue varios GB de memoria. En esta laptop, $2\times4$ es la
+        mejor configuración híbrida medida.
   \item La comparación byte a byte serial/paralelo es una validación fuerte de
         la corrección del esquema híbrido.
 \end{itemize}
@@ -675,10 +687,15 @@ de halos funciona para $P$ arbitrario, incluso si $P$ no divide a $N$. El mapeo
 a neón permite reportar magnitudes físicas reales y la cámara de dos presiones
 da un gradiente explícito.
 
+Con $N=512$ y 8 hilos, el híbrido $2\times4$ llega a $5.26\times$ y solo OpenMP a
+$5.35\times$: en un solo equipo el híbrido casi no cuesta, pero ahí basta con
+OpenMP. Los procesos se vuelven necesarios con varios nodos, donde no hay memoria
+compartida.
+
 Trabajo futuro:
 \begin{enumerate}[leftmargin=*]
   \item Correr $4\times8$ con $N=1024$ en un nodo de 32 hilos y completar
-        weak scaling.
+        \emph{weak scaling}.
   \item Agregar paredes reflectantes para un recipiente cerrado.
   \item Evaluar un LGA térmico (partícula en reposo, energía) para expansión
         adiabática.
@@ -752,9 +769,10 @@ docker build -t hpc-lab2:latest -f docker/Dockerfile .
 ./scripts/docker_shell.sh bash -lc 'mpirun -np 4 --bind-to none ./build/halo_test 4'
 
 # scaling hibrido principal (N=512, sin VTK)
-N=512 STEPS=200 \
-  CONFIGS="1x1 1x2 1x4 1x8 1x16 2x2 2x4 2x8 4x2 4x4 8x1 8x2" \
-  ./scripts/docker_shell.sh bash -lc './scripts/scaling.sh'
+./scripts/docker_shell.sh bash -lc \
+  'N=512 STEPS=200 \
+   CONFIGS="1x1 1x2 1x4 1x8 1x16 2x2 2x4 2x8 4x2 4x4 8x1 8x2" \
+   ./scripts/scaling.sh'
 
 # figuras (requiere los .vti y los CSV en data/figs)
 python3 scripts/make_figures.py

@@ -104,6 +104,7 @@ def save_scaling():
         ("1×4", 1, 4, 4, 51.940979, 0.058579),
         ("1×8", 1, 8, 8, 32.511121, 0.094842),
         ("1×16", 1, 16, 16, 33.558825, 0.062355),
+        ("2×2", 2, 2, 4, 57.53, None),  # comm_max no quedó registrado aquí
         ("2×4", 2, 4, 8, 33.092350, 0.347587),
         ("2×8", 2, 8, 16, 38.021352, 1.241483),
         ("4×2", 4, 2, 8, 38.756247, 4.875211),
@@ -129,35 +130,28 @@ def save_scaling():
         ax1.text(i, t + 2.5, f"{t:.1f}", ha="center", fontsize=8)
 
     speed = [base / t for t in times]
-    ax2.plot([1, 16], [1, 16], "k--", lw=1, label="ideal lineal")
+    ax2.plot([1, 8], [1, 8], "k--", lw=1, label="ideal (8 núcleos)")
     ax2.scatter(threads, speed, c=colors, s=65, zorder=3)
+    # Etiquetas a un lado del punto; donde se juntan, se separan en vertical.
     offsets = {
-        "1×1": (4, 4),
-        "1×2": (4, 4),
-        "1×4": (4, 4),
-        "1×8": (-10, 10),
-        "1×16": (-36, 8),
-        "2×4": (-34, -12),
-        "2×8": (-34, -12),
-        "4×2": (6, -14),
-        "4×4": (-36, 4),
-        "8×1": (6, 4),
-        "8×2": (6, -14),
+        "1×1": (8, -4), "1×2": (8, -4), "1×4": (8, 0), "2×2": (8, -8),
+        "1×8": (8, 6), "2×4": (-30, -2), "8×1": (8, -3), "4×2": (-30, -8),
+        "1×16": (-38, 6), "4×4": (8, -2), "2×8": (-32, -5), "8×2": (8, -9),
     }
     for d, s in zip(data, speed):
         ax2.annotate(d[0], (d[3], s), textcoords="offset points",
-                     xytext=offsets.get(d[0], (4, 4)), fontsize=8)
+                     xytext=offsets[d[0]], fontsize=9)
     ax2.set_xlabel("hilos totales (P×T)")
     ax2.set_ylabel("speedup vs 1×1")
-    ax2.set_xlim(0, 17)
-    ax2.set_ylim(0, 17)
+    ax2.set_xlim(0, 18)
+    ax2.set_ylim(0, 8.5)
     ax2.grid(alpha=0.3)
     ax2.legend(fontsize=8)
     fig.savefig(os.path.join(OUT, "scaling.png"), dpi=180)
     plt.close(fig)
 
     # Fracción de comunicación (solo configuraciones con P>1)
-    sel = [d for d in data if d[1] > 1]
+    sel = [d for d in data if d[1] > 1 and d[5] is not None]
     fig, ax = plt.subplots(figsize=(6.4, 3.4), constrained_layout=True)
     frac = [100.0 * d[5] / d[4] for d in sel]
     ax.bar([d[0] for d in sel], frac, color=[cmap[d[1]] for d in sel])

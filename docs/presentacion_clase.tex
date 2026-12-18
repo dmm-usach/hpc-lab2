@@ -23,14 +23,26 @@
   \draw[green!45!black,thick] (0,0) circle (0.15);
   \draw[green!45!black,thick] (-0.075,0) -- (-0.02,-0.06) -- (0.08,0.065);}}
 
-% Divisor de sección: una slide con el título de la sección que comienza
+% Separador de parte: título, temas y quién presenta.
+% Uso: \parte{Título}{Tema 1 \sep Tema 2}{Nombre}
+\newcommand{\sep}{\textperiodcentered\ }
+\newcommand{\partetemas}{}
+\newcommand{\partepresenta}{}
+\newcommand{\parte}[3]{%
+  \renewcommand{\partetemas}{#2}%
+  \renewcommand{\partepresenta}{#3}%
+  \section{#1}}
 \setbeamertemplate{section page}{
   \centering
-  {\usebeamercolor[fg]{structure}\large Sección \insertsectionnumber\par}
+  {\usebeamercolor[fg]{structure}\Large Parte \insertsectionnumber\par}
   \vspace{3mm}
   \begin{beamercolorbox}[sep=12pt,center,rounded=true,shadow=true]{title}
     \usebeamerfont{title}\insertsectionhead\par
   \end{beamercolorbox}
+  \vspace{3mm}
+  {\small\partetemas\par}
+  \vspace{9mm}
+  {\usebeamercolor[fg]{structure}Presenta: \textbf{\partepresenta}\par}
 }
 \AtBeginSection[]{
   \begin{frame}[plain,noframenumbering]
@@ -43,7 +55,7 @@
 \author[Ahumada, Muñoz]{Gonzalo Ahumada \and Daniel Muñoz}
 \institute[USACH]{Laboratorio 2 --- High Performance Computing\\[1mm]
            Universidad de Santiago de Chile}
-\date{\today}
+\date{21 de diciembre de 2026}
 
 \begin{document}
 
@@ -52,7 +64,9 @@
 \end{frame}
 
 % ---------------------------------------------------------------------------
-\section{El sistema}
+\parte{Sistema y reglas del autómata}
+      {Problema \sep Gas ideal \sep Condición inicial \sep Reglas}
+      {Daniel Muñoz}
 % ---------------------------------------------------------------------------
 
 \begin{frame}{Problema}
@@ -68,8 +82,8 @@
         \item objetivo de referencia $4$ procesos $\times$ $8$ hilos,
         \item entregables: código, informe y presentación.
       \end{itemize}
-    \item Desafío: comunicación regular, conservación exacta y \emph{scaling}
-          en una carga \emph{memory-bound}.
+    \item Desafío: comunicación regular, conservación exacta y buen
+          \emph{scaling}.
   \end{itemize}
 \end{frame}
 
@@ -132,10 +146,6 @@
     \end{column}
   \end{columns}
 \end{frame}
-
-% ---------------------------------------------------------------------------
-\section{Reglas del autómata celular}
-% ---------------------------------------------------------------------------
 
 \begin{frame}{Estado del autómata}
   \begin{columns}[T]
@@ -240,7 +250,9 @@
 \end{frame}
 
 % ---------------------------------------------------------------------------
-\section{Paralelización híbrida}
+\parte{Paralelización híbrida}
+      {Dos niveles \sep Superpaso BSP \sep Justificación del diseño}
+      {Gonzalo Ahumada}
 % ---------------------------------------------------------------------------
 
 \begin{frame}{La idea: dividir el cubo en dos niveles}
@@ -257,7 +269,7 @@
       \end{block}
       \begin{block}{Hilos (OpenMP)}
         \footnotesize
-        Dentro de cada bloque, $T=8$ hilos se reparten las celdas.
+        Dentro de cada bloque, $T=8$ hilos se reparten las capas.
         \alert{Comparten memoria}: no necesitan mensajes.
       \end{block}
       \begin{block}{Resultado}
@@ -343,15 +355,15 @@
   \vspace{1mm}
   \begin{alertblock}{Objetivo y alcance medido}
     \footnotesize
-    La configuración objetivo es $4\times8$ con $N=1024$ en un nodo de 32
-    hilos. En esta laptop medimos hasta $N=512$ (híbrido $2\times4$), con
-    comunicación $\sim1\%$ y memoria manejable; con VTK, $N=1024$ se acerca a
-    varios GB.
+    El objetivo $4\times8$ con $N=1024$ necesita un nodo de 32 hilos. En
+    nuestra laptop, de 8 núcleos, medimos con $N=512$.
   \end{alertblock}
 \end{frame}
 
 % ---------------------------------------------------------------------------
-\section{Validación y resultados}
+\parte{Validación}
+      {La física no depende de $P$ \sep Expansión de la cámara}
+      {Daniel Muñoz}
 % ---------------------------------------------------------------------------
 
 \begin{frame}{Validación: la física no depende de $P$}
@@ -390,121 +402,100 @@
   \centering
   \includegraphics[height=0.70\textheight]{chamber_slices.png}\par
   \vspace{1mm}
-  {\scriptsize Cámara $10{:}1$ con rampa de 8 celdas, $N=128$: la interfaz se
-  rompe y la onda de expansión avanza hacia la región de baja presión.}
+  {\scriptsize Cámara $10{:}1$, $N=128$. Borde en $x$ \alert{periódico}: el gas sale
+  por ambos lados y las ondas chocan en $x\approx80$.}
 \end{frame}
+
+% ---------------------------------------------------------------------------
+\parte{Resultados y conclusiones}
+      {Rendimiento \sep Costo de comunicar \sep Conclusiones}
+      {Gonzalo Ahumada}
+% ---------------------------------------------------------------------------
 
 \begin{frame}{Rendimiento híbrido medido ($N=512$, 200 pasos)}
-  \centering
-  \scriptsize
-  \begin{tabular}{rrrrr}
-    \toprule
-    $P$ & $T$ & hilos totales & tiempo (s) & speedup vs $1\times1$ \\
-    \midrule
-    1 & 1  & 1  & 173.99 & 1.00 \\
-    1 & 2  & 2  & 93.45  & 1.86 \\
-    1 & 4  & 4  & 51.94  & 3.35 \\
-    1 & 8  & 8  & 32.51  & \textbf{5.35} \\
-    1 & 16 & 16 & 33.56  & 5.18 \\
-    2 & 2  & 4  & 57.53  & 3.02 \\
-    2 & 4  & 8  & 33.09  & 5.26 \\
-    2 & 8  & 16 & 38.02  & 4.58 \\
-    4 & 2  & 8  & 38.76  & 4.49 \\
-    4 & 4  & 16 & 35.17  & 4.95 \\
-    8 & 1  & 8  & 38.10  & 4.57 \\
-    8 & 2  & 16 & 40.42  & 4.30 \\
-    \bottomrule
-  \end{tabular}
-  \vspace{3mm}
-  \begin{block}{Condiciones}
-    \footnotesize
-    Ryzen 7 PRO 4750U (8 núcleos / 16 hilos), Docker, sin VTK,
-    \texttt{--bind-to none}. Masa conservada en todas las corridas.
-  \end{block}
-\end{frame}
-
-\begin{frame}{Lectura del paralelismo híbrido}
-  \begin{columns}[T]
-    \begin{column}{0.56\textwidth}
-      \centering
-      \includegraphics[width=\textwidth]{scaling.png}
-    \end{column}
-    \begin{column}{0.42\textwidth}
-      \begin{itemize}
-        \footnotesize
-        \item El problema es \alert{memory-bound}: $1\times8$ llega a
-              $5.35\times$ sobre 8 núcleos físicos.
-        \item En un nodo, \alert{OpenMP puro} sigue siendo el mejor tiempo.
-        \item A igualdad de 8 hilos totales, el híbrido $2\times4$
-              ($5.26\times$) casi empata con $1\times8$ ($5.35\times$) y
-              \alert{supera al MPI puro} $8\times1$ ($4.57\times$).
-        \item $4\times4$ y $2\times8$ (16 hilos) no mejoran: SMT no duplica
-              núcleos y la barrera pesa más; $8\times2$ cae a $4.30\times$.
-      \end{itemize}
-    \end{column}
-  \end{columns}
-\end{frame}
-
-\begin{frame}{Por qué el tamaño importa para el híbrido}
   \begin{columns}[T]
     \begin{column}{0.50\textwidth}
       \centering
-      \includegraphics[width=\textwidth]{comm_fraction.png}
+      \footnotesize
+      \begin{tabular}{lrr}
+        \toprule
+        $P\times T$ & tiempo (s) & speedup \\
+        \midrule
+        $1\times1$ (serial)      & $173.99$ & $1.00\times$ \\
+        \midrule
+        \multicolumn{3}{l}{\alert{8 hilos en total}} \\
+        $1\times8$ (solo OpenMP) & $32.51$ & $\mathbf{5.35\times}$ \\
+        $2\times4$ (híbrido)     & $33.09$ & $5.26\times$ \\
+        $8\times1$ (solo BSP)    & $38.10$ & $4.57\times$ \\
+        $4\times2$ (híbrido)     & $38.76$ & $4.49\times$ \\
+        \midrule
+        \multicolumn{3}{l}{\alert{16 hilos en total}} \\
+        $1\times16$ (solo OpenMP) & $33.56$ & $5.18\times$ \\
+        $4\times4$ (híbrido)     & $35.17$ & $4.95\times$ \\
+        \bottomrule
+      \end{tabular}\par
+      \vspace{1.5mm}
+      {\scriptsize Ryzen 7 PRO 4750U, 8 núcleos / 16 hilos, Docker.\\
+      Las 12 configuraciones están en el informe.}
     \end{column}
-    \begin{column}{0.48\textwidth}
-      \begin{itemize}
+    \begin{column}{0.47\textwidth}
+      \begin{block}{Con los mismos 8 hilos}
         \footnotesize
-        \item $N=256$: $2\times4$ daba $3.32\times$ vs.\ $5.72\times$ de
-              $1\times8$; la capa de procesos parecía solo un costo.
-        \item $N=512$: $2\times4$ sube a $5.26\times$ y la comunicación baja a
-              $\sim1\%$ del tiempo.
-        \item El modelo lo predice: comunicación/cómputo $\approx 2P/N$.
-        \item $4\times2$ ($12.6\%$) y $8\times1$ ($6.5\%$) muestran que tener
-              muchos procesos con poco trabajo por rank castiga la barrera BSP.
-        \item Con más nodos o mallas mayores, la capa de procesos pasa de ser
-              un costo a ser \alert{necesaria}; en un solo nodo, $2\times4$ es
-              la configuración híbrida razonable.
-      \end{itemize}
+        El híbrido $2\times4$ queda \alert{casi igual} que OpenMP puro y
+        supera a usar solo procesos.
+      \end{block}
+      \begin{block}{Con 16 hilos no mejora}
+        \footnotesize
+        La laptop tiene solo \alert{8 núcleos físicos}.
+      \end{block}
     \end{column}
   \end{columns}
 \end{frame}
 
-% ---------------------------------------------------------------------------
-\section{Conclusiones}
-% ---------------------------------------------------------------------------
+\begin{frame}{¿Cuánto cuesta comunicar?}
+  \begin{columns}[T]
+    \begin{column}{0.52\textwidth}
+      \centering
+      \includegraphics[width=\textwidth]{comm_fraction.png}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \begin{block}{Se envía poco}
+        \footnotesize
+        Cada proceso envía \alert{solo dos caras} por paso.
+      \end{block}
+      \begin{block}{Lo caro es esperar}
+        \footnotesize
+        En $4\times2$, casi todo es \alert{espera en \texttt{bsp\_sync}}.
+      \end{block}
+      \begin{block}{Mejor híbrido}
+        \footnotesize
+        $2\times4$: solo $1.1\%$ del tiempo.
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
 
 \begin{frame}{Conclusiones}
-  \begin{itemize}
-    \footnotesize
-    \item Se implementó un autómata celular LGA 3D con reglas locales que
-          conservan masa y momento exactamente, con mapeo físico a neón y dos
-          geometrías iniciales.
-    \item El esquema híbrido BSPlib + OpenMP funciona de extremo a extremo:
-          descomposición 1D, halos por superpaso BSP, OpenMP sobre el interior
-          y salida VTK ensamblada; la salida paralela es idéntica byte a byte
-          a la serial.
-    \item El tamaño experimental es clave: con $N=512$ el trabajo por hilo es
-          suficiente para que $2\times4$ ($5.26\times$) compita con OpenMP puro
-          ($5.35\times$), supere al MPI puro $8\times1$ ($4.57\times$) y la
-          comunicación sea $\sim1\%$.
-    \item En esta laptop ($8$ núcleos), OpenMP puro gana el tiempo mínimo,
-          mientras que la capa de procesos se vuelve necesaria al escalar a
-          más nodos o tamaños mayores.
-  \end{itemize}
+  \begin{block}{Es correcto}
+    La salida paralela es \alert{idéntica a la serial}, byte a byte.
+  \end{block}
+  \vspace{2mm}
+  \begin{block}{El híbrido casi no cuesta}
+    Con 8 hilos, el híbrido $2\times4$ llega a $5.26\times$ y solo OpenMP a $5.35\times$.
+  \end{block}
+  \vspace{2mm}
+  \begin{block}{Cuándo conviene}
+    En un equipo basta OpenMP. Con \alert{varios nodos} se necesitan procesos.
+  \end{block}
 \end{frame}
 
 \begin{frame}{Limitaciones y trabajo futuro}
   \begin{itemize}
-    \footnotesize
-    \item Probar el objetivo $4\times8$ en un nodo de 32 hilos o en un clúster
-          y completar \emph{weak scaling}.
-    \item Explotar $N=1024$ sin VTK en un nodo con memoria suficiente:
-          $2.1$ GB para buffers y comunicación $<1\%$ del cómputo.
-    \item Agregar paredes reflectantes para un recipiente cerrado.
-    \item Extender a un LGA térmico (partícula en reposo, energía) para
-          capturar enfriamiento adiabático.
-    \item Exportar presión y velocidad al VTK y optimizar el streaming
-          (vectorización, eliminar ramas, descomposición 2D/3D).
+    \setlength{\itemsep}{5mm}
+    \item \alert{Falta medir el objetivo:} correr $4\times8$ con $N=1024$ en un
+          nodo de 32 hilos.
+    \item \alert{Bordes periódicos:} agregar paredes reflectantes.
+    \item \alert{Modelo isotérmico:} extenderlo a un modelo térmico.
   \end{itemize}
 \end{frame}
 

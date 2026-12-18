@@ -106,60 +106,43 @@ def decomposition():
 
 # ---------------------------------------------------------------------------
 def halo_exchange():
-    fig, ax = plt.subplots(figsize=(12, 5.4))
-    y0, h = 2.2, 2.0
-    # rank r
-    box(ax, 0.5, y0, 4.2, h, C_PROC, C_PROC_EDGE)
-    box(ax, 0.5, y0, 0.55, h, C_GHOST, C_GHOST_EDGE, lw=0.9)
-    box(ax, 4.15, y0, 0.55, h, C_GHOST, C_GHOST_EDGE, lw=0.9)
-    ax.text(2.4, y0 + h / 2 + 0.12, "rank r", ha="center", fontsize=12)
-    ax.text(2.4, y0 + h / 2 - 0.25, "interior (cómputo local)",
-            ha="center", fontsize=8.5, color="#555")
-    ax.text(0.78, y0 + h + 0.16, "ghost_hi", fontsize=8.5,
-            color=C_GHOST_EDGE, ha="center")
-    ax.text(4.42, y0 + h + 0.16, "face_hi", fontsize=8.5,
-            color=C_GHOST_EDGE, ha="center")
+    # Cada rank, de izquierda a derecha: ghost_lo | face_lo | interior |
+    # face_hi | ghost_hi (igual que en src/gas.cpp).
+    fig, ax = plt.subplots(figsize=(12, 5.0))
+    y0, h, s, w = 1.9, 2.2, 0.55, 4.9
+    left, right = 0.3, 6.8
 
-    # rank r+1
-    box(ax, 7.3, y0, 4.2, h, C_PROC, C_PROC_EDGE)
-    box(ax, 7.3, y0, 0.55, h, C_GHOST, C_GHOST_EDGE, lw=0.9)
-    box(ax, 10.95, y0, 0.55, h, C_GHOST, C_GHOST_EDGE, lw=0.9)
-    ax.text(9.4, y0 + h / 2 + 0.12, "rank r+1", ha="center", fontsize=12)
-    ax.text(9.4, y0 + h / 2 - 0.25, "interior (cómputo local)",
-            ha="center", fontsize=8.5, color="#555")
-    ax.text(7.58, y0 + h + 0.16, "ghost_lo", fontsize=8.5,
-            color=C_GHOST_EDGE, ha="center")
-    ax.text(11.22, y0 + h + 0.16, "face_lo", fontsize=8.5,
-            color=C_GHOST_EDGE, ha="center")
+    for x, name in ((left, "rank r"), (right, "rank r+1")):
+        box(ax, x, y0, w, h, C_PROC, C_PROC_EDGE)
+        box(ax, x, y0, s, h, C_GHOST, C_GHOST_EDGE, lw=0.9)
+        box(ax, x + s, y0, s, h, C_COMP, C_PROC_EDGE, lw=0.9)
+        box(ax, x + w - 2 * s, y0, s, h, C_COMP, C_PROC_EDGE, lw=0.9)
+        box(ax, x + w - s, y0, s, h, C_GHOST, C_GHOST_EDGE, lw=0.9)
+        ax.text(x + w / 2, y0 + h / 2, name, ha="center", va="center",
+                fontsize=15)
 
-    # flechas cortas
-    arrow(ax, (4.75, y0 + h - 0.45), (7.70, y0 + h - 0.45), lw=2.0)
-    ax.text(6.22, y0 + h - 0.30, "face_hi → ghost_lo",
-            ha="center", fontsize=8.5, color=C_COMM,
-            bbox=dict(facecolor="white", edgecolor="none", pad=1.0))
-    arrow(ax, (7.70, y0 + 0.45), (4.75, y0 + 0.45), lw=2.0)
-    ax.text(6.22, y0 + 0.22, "face_lo → ghost_hi",
-            ha="center", fontsize=8.5, color=C_COMM,
-            bbox=dict(facecolor="white", edgecolor="none", pad=1.0))
+    face_hi, ghost_hi = left + w - 1.5 * s, left + w - 0.5 * s
+    ghost_lo, face_lo = right + 0.5 * s, right + 1.5 * s
+    for x, txt, dy, color in (
+            (face_hi, "face_hi", 0.16, C_PROC_EDGE),
+            (ghost_hi, "ghost_hi", 0.50, C_GHOST_EDGE),
+            (ghost_lo, "ghost_lo", 0.50, C_GHOST_EDGE),
+            (face_lo, "face_lo", 0.16, C_PROC_EDGE)):
+        ax.text(x, y0 + h + dy, txt, fontsize=12, color=color, ha="center")
 
-    # código
+    arrow(ax, (face_hi, y0 + h - 0.50), (ghost_lo, y0 + h - 0.50), lw=2.4)
+    arrow(ax, (face_lo, y0 + 0.50), (ghost_hi, y0 + 0.50), lw=2.4)
+
     code = ("bsp_put(right, face_hi, ghost_lo, 0, bytes);\n"
             "bsp_put(left,  face_lo, ghost_hi, 0, bytes);\n"
             "bsp_sync();")
-    ax.text(6.0, 0.95, code, ha="center", va="center",
-            family="monospace", fontsize=9,
+    ax.text(6.0, 0.85, code, ha="center", va="center",
+            family="monospace", fontsize=12,
             bbox=dict(facecolor="#f7f7f7", edgecolor="#999999",
                       boxstyle="round,pad=0.35"))
 
-    ax.text(6.0, y0 + h + 0.85,
-            "Payload por mensaje: una capa de (N+2) × (N+2) bytes",
-            ha="center", fontsize=9.5, color="#555")
-    ax.text(6.0, y0 + h + 1.20,
-            "No se envía el volumen: solo una cara por vecino",
-            ha="center", fontsize=11.5, weight="bold")
-
-    clean(ax, (0.0, 12.0), (0.2, y0 + h + 1.40))
-    ax.set_title("Intercambio de halos entre dos procesos", fontsize=14,
+    clean(ax, (0.0, 12.0), (0.1, y0 + h + 0.85))
+    ax.set_title("Intercambio de halos entre dos procesos", fontsize=16,
                  weight="bold", pad=4)
     fig.savefig(os.path.join(OUT, "halo_exchange.png"), dpi=200,
                 bbox_inches="tight")
@@ -358,41 +341,33 @@ def communication_volume_3d():
 
 # ---------------------------------------------------------------------------
 def hybrid_threads(P=4, T=4, name="hybrid_threads.png"):
-    fig, ax = plt.subplots(figsize=(10, 5.2))
-    x0, y0 = 0.6, 0.8
-    bw, bh = 2.0, 3.4
+    # schedule(static) + collapse(3) con x como lazo externo: cada hilo recibe
+    # un grupo de capas contiguas en x (nx/T capas si la división es exacta).
+    fig, ax = plt.subplots(figsize=(10, 4.9))
+    x0, y0 = 0.3, 0.8
+    bw, bh, hw = 2.1, 3.0, 0.14
     gap = 0.28
-    base = ["#cfe2f3", "#b6d7e8", "#9fc5e8", "#8ab6d6"]
-    shades = [base[t % len(base)] for t in range(T)]
+    shades = ["#cfe2f3", "#8ab6d6"]
     for p in range(P):
         x = x0 + p * (bw + gap)
-        box(ax, x, y0, 0.16, bh, C_GHOST, C_GHOST_EDGE, lw=0.7)
-        box(ax, x + bw - 0.16, y0, 0.16, bh, C_GHOST, C_GHOST_EDGE, lw=0.7)
-        th = bh / T
+        box(ax, x, y0, hw, bh, C_GHOST, C_GHOST_EDGE, lw=0.7)
+        box(ax, x + bw - hw, y0, hw, bh, C_GHOST, C_GHOST_EDGE, lw=0.7)
+        tw = (bw - 2 * hw) / T
         for t in range(T):
-            box(ax, x + 0.16, y0 + t * th, bw - 0.32, th, shades[t],
-                "#7a9cbb", lw=0.5)
-        ax.text(x + bw / 2, y0 + bh + 0.18, f"proceso {p}",
-                ha="center", fontsize=9.5)
-        if p == 0:
-            for t in range(T):
-                ax.text(x - 0.12, y0 + (t + 0.5) * th, f"h{t}",
-                        ha="right", va="center", fontsize=7.5, color="#555")
+            xt = x + hw + t * tw
+            box(ax, xt, y0, tw, bh, shades[t % 2], "#7a9cbb", lw=0.5)
+            ax.text(xt + tw / 2, y0 + bh / 2, f"h{t}", ha="center",
+                    va="center", fontsize=8.5, color="#1c3f5e")
+        ax.text(x + bw / 2, y0 + bh + 0.15, f"proceso {p}",
+                ha="center", fontsize=13)
 
-    ax.text(x0, y0 + bh + 0.75, f"P = {P} procesos × T = {T} hilos",
-            fontsize=13, weight="bold")
-    ax.text(x0, y0 + bh + 0.42,
-            "OpenMP reparte el interior; el hilo maestro hace bsp_put y bsp_sync",
-            fontsize=9, color="#555")
+    xr = x0 + P * (bw + gap) - gap
+    arrow(ax, (x0, y0 - 0.30), (xr, y0 - 0.30), color="#444", lw=1.2)
+    ax.text(xr + 0.10, y0 - 0.30, "x", fontsize=13, va="center")
 
-    arrow(ax, (x0, y0 - 0.35), (x0 + P * (bw + gap) - gap, y0 - 0.35),
-          color="#444", lw=1.0)
-    ax.text(x0 + P * (bw + gap) - gap + 0.12, y0 - 0.35, "x",
-            fontsize=10, va="center")
-
-    clean(ax, (0.0, x0 + P * (bw + gap) + 0.2), (0.2, y0 + bh + 0.95))
-    ax.set_title("Paralelismo híbrido: procesos e hilos",
-                 fontsize=14, weight="bold", pad=4)
+    clean(ax, (x0 - 0.1, xr + 0.35), (0.2, y0 + bh + 0.5))
+    ax.set_title(f"P = {P} procesos × T = {T} hilos", fontsize=16,
+                 weight="bold", pad=4)
     fig.savefig(os.path.join(OUT, name), dpi=200,
                 bbox_inches="tight")
     plt.close(fig)
