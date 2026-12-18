@@ -50,6 +50,9 @@
   \end{frame}
 }
 
+% Naranja de los halos en los diagramas
+\definecolor{halo}{HTML}{F6B26B}
+
 \title[Gas 3D con LGA híbrido]{Expansión de un gas 3D con autómata celular\\y paralelismo híbrido BSPlib + OpenMP}
 \subtitle{Sistema, reglas, paralelización híbrida y resultados finales}
 \author[Ahumada, Muñoz]{Gonzalo Ahumada \and Daniel Muñoz}
@@ -259,7 +262,10 @@
   \begin{columns}[T]
     \begin{column}{0.56\textwidth}
       \centering
-      \includegraphics[width=\textwidth]{hybrid_4x8.png}
+      \includegraphics[width=\textwidth]{hybrid_4x8.png}\par
+      \vspace{1mm}
+      {\footnotesize \textcolor{halo}{\rule{2.5mm}{2.5mm}}\ \textbf{Halos} (capas
+      fantasma): copia del borde del vecino}
     \end{column}
     \begin{column}{0.42\textwidth}
       \begin{block}{Procesos (BSPlib)}
@@ -272,9 +278,10 @@
         Dentro de cada bloque, $T=8$ hilos se reparten las capas.
         \alert{Comparten memoria}: no necesitan mensajes.
       \end{block}
-      \begin{block}{Resultado}
+      \begin{block}{Configuración objetivo}
         \footnotesize
-        $4\times8=32$ hilos trabajando a la vez.
+        4 procesos $\times$ 8 hilos por proceso\\
+        = \alert{32 hilos en total}.
       \end{block}
     \end{column}
   \end{columns}
@@ -285,11 +292,14 @@
     \begin{column}{0.44\textwidth}
       \begin{enumerate}
         \footnotesize
-        \item \alert{Calcular} colisiones \hfill {\scriptsize (OpenMP)}
-        \item \alert{Enviar bordes}: la capa del borde va al ghost del vecino
+        \setlength{\itemsep}{1.5mm}
+        \item \alert{Calcular} las colisiones localmente
+              \hfill {\scriptsize (OpenMP)}
+        \item \alert{Enviar} las capas fronterizas
               \hfill {\scriptsize (\texttt{bsp\_put})}
-        \item \alert{Esperar a todos} \hfill {\scriptsize (\texttt{bsp\_sync})}
-        \item \alert{Mover} partículas \hfill {\scriptsize (OpenMP)}
+        \item \alert{Sincronizar} todos los procesos
+              \hfill {\scriptsize (\texttt{bsp\_sync})}
+        \item \alert{Desplazar} las partículas \hfill {\scriptsize (OpenMP)}
       \end{enumerate}
       \vspace{2mm}
       \begin{alertblock}{Regla de seguridad}
@@ -301,7 +311,9 @@
     \begin{column}{0.54\textwidth}
       \centering
       \includegraphics[width=\textwidth]{halo_exchange.png}\par
-      {\scriptsize Solo se envía una cara por vecino, no el volumen.}
+      \vspace{1mm}
+      {\scriptsize \textcolor{halo}{\rule{2.5mm}{2.5mm}}\ \textbf{Halo}
+      (\emph{ghost}): copia de la capa fronteriza del proceso vecino}
     \end{column}
   \end{columns}
 \end{frame}
@@ -316,48 +328,56 @@
     \node[fill=block title.bg, rounded corners=6pt,
           minimum width=\textwidth, minimum height=2.05cm] (panel) {};
     \node[anchor=north west, text=white, font=\small]
-      at ([xshift=3mm,yshift=-1.5mm]panel.north west) {Configuración objetivo};
+      at ([xshift=3mm,yshift=-1.5mm]panel.north west)
+      {\textbf{Configuración objetivo:} un nodo de 32 hilos};
     \node[tile] at ([yshift=-3mm]panel.center -| {$(panel.west)!0.17!(panel.east)$})
-      {{\LARGE\bfseries 4}\\[0.5mm]{\scriptsize Procesos BSPlib}};
+      {{\LARGE\bfseries 4}\\[0.5mm]{\scriptsize Procesos BSPlib\strut}};
     \node[tile] at ([yshift=-3mm]panel.center)
-      {{\LARGE\bfseries 8}\\[0.5mm]{\scriptsize Hilos OpenMP}};
+      {{\LARGE\bfseries 8}\\[0.5mm]{\scriptsize Hilos OpenMP por proceso\strut}};
     \node[tile] at ([yshift=-3mm]panel.center -| {$(panel.west)!0.83!(panel.east)$})
-      {{\LARGE\bfseries 1024}\\[0.5mm]{\scriptsize Celdas por lado}};
+      {{\LARGE\bfseries 1024}\\[0.5mm]{\scriptsize Celdas por dimensión\strut}};
   \end{tikzpicture}}
 
-  \vspace{1mm}
+  \vspace{3mm}
   \raggedright
-  {\small\textbf{¿Por qué esta configuración?}}\par
-  \vspace{1mm}
   \begin{columns}[T]
     \begin{column}{0.32\textwidth}
       \footnotesize
-      \checkicon\ \textbf{Distribución equilibrada del trabajo}\par
+      \checkicon\ \textbf{Distribución equilibrada}\par
       \vspace{0.5mm}
-      Cada proceso administra 256 capas del cubo y utiliza 8 hilos para
-      procesarlas en paralelo.
+      256 capas por proceso.
     \end{column}
     \begin{column}{0.32\textwidth}
       \footnotesize
-      \checkicon\ \textbf{Comunicación limitada a los bordes}\par
+      \checkicon\ \textbf{Comunicación eficiente}\par
       \vspace{0.5mm}
-      Los procesos intercambian únicamente las capas fronterizas necesarias,
-      evitando transferir bloques completos.
+      Dos caras por proceso y paso.
     \end{column}
     \begin{column}{0.32\textwidth}
       \footnotesize
-      \checkicon\ \textbf{Carga computacional y memoria}\par
+      \checkicon\ \textbf{Carga computacional}\par
       \vspace{0.5mm}
-      Aproximadamente 33,5 millones de celdas por hilo y 2,1 GB de memoria
-      base estimada para dos arreglos de estados.
+      33,5 millones de celdas por hilo; 2,1~GB en total para las dos mallas.
     \end{column}
   \end{columns}
-  \vspace{1mm}
-  \begin{alertblock}{Objetivo y alcance medido}
-    \footnotesize
-    El objetivo $4\times8$ con $N=1024$ necesita un nodo de 32 hilos. En
-    nuestra laptop, de 8 núcleos, medimos con $N=512$.
-  \end{alertblock}
+
+  \vspace{4mm}
+  \centering
+  {\usebeamercolor{block title}%
+  \begin{tikzpicture}[
+      dato/.style={align=center, text=block title.bg}]
+    \node[draw=block title.bg, thick, rounded corners=6pt,
+          minimum width=\dimexpr\textwidth-1pt\relax, minimum height=1.75cm] (panel) {};
+    \node[anchor=north west, text=block title.bg, font=\small]
+      at ([xshift=3mm,yshift=-1.5mm]panel.north west)
+      {\textbf{Entorno experimental:} lo que medimos, en una laptop};
+    \node[dato] at ([yshift=-3mm]panel.center -| {$(panel.west)!0.17!(panel.east)$})
+      {{\large\bfseries\strut $\mathbf{N=512}$}\\[-0.3mm]{\scriptsize celdas por dimensión\strut}};
+    \node[dato] at ([yshift=-3mm]panel.center)
+      {{\large\bfseries\strut hasta 16}\\[-0.3mm]{\scriptsize hilos en total\strut}};
+    \node[dato] at ([yshift=-3mm]panel.center -| {$(panel.west)!0.83!(panel.east)$})
+      {{\large\bfseries\strut 8 núcleos}\\[-0.3mm]{\scriptsize físicos, 16 hilos lógicos\strut}};
+  \end{tikzpicture}}
 \end{frame}
 
 % ---------------------------------------------------------------------------
@@ -412,80 +432,78 @@
       {Gonzalo Ahumada}
 % ---------------------------------------------------------------------------
 
-\begin{frame}{Rendimiento híbrido medido ($N=512$, 200 pasos)}
+\begin{frame}{Rendimiento híbrido medido}
   \begin{columns}[T]
-    \begin{column}{0.50\textwidth}
+    \begin{column}{0.60\textwidth}
       \centering
-      \footnotesize
-      \begin{tabular}{lrr}
-        \toprule
-        $P\times T$ & tiempo (s) & speedup \\
-        \midrule
-        $1\times1$ (serial)      & $173.99$ & $1.00\times$ \\
-        \midrule
-        \multicolumn{3}{l}{\alert{8 hilos en total}} \\
-        $1\times8$ (solo OpenMP) & $32.51$ & $\mathbf{5.35\times}$ \\
-        $2\times4$ (híbrido)     & $33.09$ & $5.26\times$ \\
-        $8\times1$ (solo BSP)    & $38.10$ & $4.57\times$ \\
-        $4\times2$ (híbrido)     & $38.76$ & $4.49\times$ \\
-        \midrule
-        \multicolumn{3}{l}{\alert{16 hilos en total}} \\
-        $1\times16$ (solo OpenMP) & $33.56$ & $5.18\times$ \\
-        $4\times4$ (híbrido)     & $35.17$ & $4.95\times$ \\
-        \bottomrule
-      \end{tabular}\par
-      \vspace{1.5mm}
-      {\scriptsize Ryzen 7 PRO 4750U, 8 núcleos / 16 hilos, Docker.\\
-      Las 12 configuraciones están en el informe.}
+      \includegraphics[width=\textwidth]{rendimiento_clase.png}
     \end{column}
-    \begin{column}{0.47\textwidth}
-      \begin{block}{Con los mismos 8 hilos}
+    \begin{column}{0.38\textwidth}
+      \begin{block}{Mejor rendimiento}
         \footnotesize
-        El híbrido $2\times4$ queda \alert{casi igual} que OpenMP puro y
-        supera a usar solo procesos.
+        Solo OpenMP, \alert{$1\times8$}.
       \end{block}
-      \begin{block}{Con 16 hilos no mejora}
+      \begin{block}{Mejor híbrido}
         \footnotesize
-        La laptop tiene solo \alert{8 núcleos físicos}.
+        \alert{$2\times4$}, solo $1.8\%$ más lento.
       \end{block}
+      \begin{block}{Con 16 hilos}
+        \footnotesize
+        No mejoró el mejor tiempo obtenido.
+      \end{block}
+      \vspace{1mm}
+      {\scriptsize \textbf{Condiciones:} $N=512$, 200 pasos, sin VTK. Ryzen 7 PRO
+      4750U (8 núcleos físicos, 16 hilos lógicos), Docker. Las 12
+      configuraciones están en el informe.\par}
     \end{column}
   \end{columns}
 \end{frame}
 
 \begin{frame}{¿Cuánto cuesta comunicar?}
   \begin{columns}[T]
-    \begin{column}{0.52\textwidth}
+    \begin{column}{0.58\textwidth}
       \centering
-      \includegraphics[width=\textwidth]{comm_fraction.png}
+      \includegraphics[width=\textwidth]{comunicacion_clase.png}\par
+      {\scriptsize Incluye el intercambio de halos y la sincronización
+      \texttt{bsp\_sync}. $N=512$.}
     \end{column}
-    \begin{column}{0.46\textwidth}
+    \begin{column}{0.40\textwidth}
       \begin{block}{Se envía poco}
         \footnotesize
-        Cada proceso envía \alert{solo dos caras} por paso.
+        Dos caras por proceso y paso.
       \end{block}
-      \begin{block}{Lo caro es esperar}
+      \begin{block}{También se espera}
         \footnotesize
-        En $4\times2$, casi todo es \alert{espera en \texttt{bsp\_sync}}.
+        $4\times2$ y $4\times4$ envían lo mismo por proceso: el costo depende
+        también de la \alert{espera en la barrera}.
       \end{block}
       \begin{block}{Mejor híbrido}
         \footnotesize
-        $2\times4$: solo $1.1\%$ del tiempo.
+        $2\times4$: solo \alert{$1.1\%$} del tiempo.
       \end{block}
     \end{column}
   \end{columns}
 \end{frame}
 
 \begin{frame}{Conclusiones}
-  \begin{block}{Es correcto}
-    La salida paralela es \alert{idéntica a la serial}, byte a byte.
+  \begin{block}{1. Implementación correcta}
+    \small
+    Masa y momento \alert{exactos}; salidas serial y paralela idénticas byte a
+    byte en los casos evaluados.
   \end{block}
-  \vspace{2mm}
-  \begin{block}{El híbrido casi no cuesta}
-    Con 8 hilos, el híbrido $2\times4$ llega a $5.26\times$ y solo OpenMP a $5.35\times$.
+  \begin{block}{2. Rendimiento híbrido}
+    \small
+    Speedup de \alert{$5.26\times$} en $2\times4$, frente a $5.35\times$ en OpenMP
+    $1\times8$.
   \end{block}
-  \vspace{2mm}
-  \begin{block}{Cuándo conviene}
-    En un equipo basta OpenMP. Con \alert{varios nodos} se necesitan procesos.
+  \begin{block}{3. Cuándo conviene}
+    \small
+    En un solo equipo, OpenMP fue lo más rápido. El híbrido permite extender la
+    solución a \alert{varios nodos}.
+  \end{block}
+  \begin{block}{4. Trabajo futuro}
+    \small
+    Evaluar $4\times8$ con $N=1024$ en un nodo de 32 hilos.
   \end{block}
 \end{frame}
 

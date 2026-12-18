@@ -165,6 +165,87 @@ def save_scaling():
     plt.close(fig)
 
 
+# ---------------------------------------------------------------------------
+# Figuras de la presentación de clase. Son archivos aparte para no cambiar los
+# del informe (scaling.png y comm_fraction.png). Mismos datos medidos.
+# ---------------------------------------------------------------------------
+C_FOCO = "#262686"    # azul de los bloques de Beamer
+C_RESTO = "#b4b4dc"   # lavanda del tema
+C_TINTA = "#222222"
+C_SUAVE = "#555555"
+
+
+def _es(x, dec):
+    return f"{x:.{dec}f}".replace(".", ",")
+
+
+def save_rendimiento_clase():
+    # (grupo, configuración, tipo, tiempo [s], destacar)
+    filas = [
+        (None, "1×1", "serial", 173.99, False),
+        ("8 hilos en total", "1×8", "solo OpenMP", 32.51, True),
+        (None, "2×4", "híbrido", 33.09, True),
+        (None, "8×1", "solo BSP", 38.10, False),
+        (None, "4×2", "híbrido", 38.76, False),
+        ("16 hilos en total", "1×16", "solo OpenMP", 33.56, False),
+        (None, "4×4", "híbrido", 35.17, False),
+    ]
+    base = filas[0][3]
+    fig, ax = plt.subplots(figsize=(4.1, 3.0), constrained_layout=True)
+    y = 0.0
+    for grupo, cfg, tipo, t, foco in filas:
+        if grupo:
+            y += 0.45
+            ax.text(-0.12, y, grupo, ha="right", va="center", fontsize=7.5,
+                    color=C_SUAVE, style="italic")
+            y += 0.85
+        sp = base / t
+        ax.barh(y, sp, height=0.66, color=C_FOCO if foco else C_RESTO)
+        peso = "bold" if foco else "normal"
+        ax.text(-0.12, y, f"{cfg}  {tipo}", ha="right", va="center",
+                fontsize=8.5, color=C_TINTA, weight=peso)
+        ax.text(sp + 0.12, y, f"{_es(sp, 2)}×  ({_es(t, 2)} s)", ha="left",
+                va="center", fontsize=8.5, color=C_TINTA, weight=peso)
+        y += 1.0
+    ax.axvline(0, color="#999999", lw=0.8)
+    ax.set_xlim(0, 8.5)
+    ax.set_ylim(y - 0.4, -0.6)
+    ax.axis("off")
+    ax.set_title("Speedup (y tiempo del loop)", fontsize=9, color=C_TINTA,
+                 loc="left")
+    fig.savefig(os.path.join(OUT, "rendimiento_clase.png"), dpi=300)
+    plt.close(fig)
+
+
+def save_comunicacion_clase():
+    # comm_max / time_loop, en %; destacar las tres que se comentan
+    filas = [("2×4", 0.347587 / 33.092350, True),
+             ("2×8", 1.241483 / 38.021352, False),
+             ("4×2", 4.875211 / 38.756247, True),
+             ("4×4", 1.313433 / 35.172286, True),
+             ("8×1", 2.479270 / 38.101570, False),
+             ("8×2", 3.948521 / 40.416157, False)]
+    fig, ax = plt.subplots(figsize=(4.1, 2.9), constrained_layout=True)
+    for i, (cfg, f, foco) in enumerate(filas):
+        ax.bar(i, 100 * f, width=0.66, color=C_FOCO if foco else C_RESTO)
+        ax.text(i, 100 * f + 0.25, f"{_es(100 * f, 1)} %", ha="center",
+                va="bottom", fontsize=10 if foco else 8.5, color=C_TINTA,
+                weight="bold" if foco else "normal")
+    ax.set_xticks(range(len(filas)))
+    ax.set_xticklabels([f[0] for f in filas], fontsize=10, color=C_TINTA)
+    ax.set_yticks([])
+    ax.set_ylim(0, 14)
+    for lado in ("top", "right", "left"):
+        ax.spines[lado].set_visible(False)
+    ax.spines["bottom"].set_color("#999999")
+    ax.tick_params(axis="x", length=0)
+    ax.set_xlabel("procesos × hilos", fontsize=8.5, color=C_SUAVE)
+    ax.set_title("Comunicación (% del tiempo total)", fontsize=9,
+                 color=C_TINTA, loc="left")
+    fig.savefig(os.path.join(OUT, "comunicacion_clase.png"), dpi=300)
+    plt.close(fig)
+
+
 def main():
     save_slices("chamber2", [0, 50, 100, 150],
                 os.path.join(OUT, "chamber_slices.png"))
@@ -176,6 +257,8 @@ def main():
                 os.path.join(OUT, "sphere_slices.png"))
     save_chamber_profile()
     save_scaling()
+    save_rendimiento_clase()
+    save_comunicacion_clase()
     print("Figuras en", OUT)
 
 

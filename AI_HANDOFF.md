@@ -809,7 +809,7 @@ usarlas para medir rendimiento. La tabla se midió sin perfil.
   clase**. Incluye sistema, reglas del CA, paralelización híbrida (dos
   niveles, superpaso BSP y "Justificación del diseño híbrido" con la
   configuración objetivo 4×8 / N=1024), validación, resultados medidos con
-  `N=512` (tabla resumida; la completa está en el informe), costo de
+  `N=512` (gráfico con 7 configuraciones; la tabla completa está en el informe), costo de
   comunicación y conclusiones. Los separadores indican quién
   presenta cada parte (`\parte{título}{temas}{nombre}`). Sus primeras
   slides se copiaron desde `presentacion.tex`; los cambios para la clase se
@@ -851,7 +851,9 @@ latexmk -pdf presentacion_clase.tex
 | `evolution_chamber.png` | Métricas globales | Informe |
 | `evolution_chamber.gif` | Animación del perfil | Informe (texto) |
 | `scaling.png` | Tiempo y speedup | Informe |
-| `comm_fraction.png` | Fracción de comunicación (sin 2×2) | Informe y presentación |
+| `comm_fraction.png` | Fracción de comunicación (sin 2×2) | Informe |
+| `rendimiento_clase.png` | Speedup y tiempo, 7 configuraciones | Presentación de clase |
+| `comunicacion_clase.png` | Fracción de comunicación, letra grande | Presentación de clase |
 
 ### 11.4 Figuras auxiliares no versionadas
 
