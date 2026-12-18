@@ -43,7 +43,7 @@
 \author[Ahumada, Muñoz]{Gonzalo Ahumada \and Daniel Muñoz}
 \institute[USACH]{Laboratorio 2 --- High Performance Computing\\[1mm]
            Universidad de Santiago de Chile}
-\date{\today}
+\date{21 de diciembre de 2026}
 
 \begin{document}
 
@@ -257,7 +257,7 @@
       \end{block}
       \begin{block}{Hilos (OpenMP)}
         \footnotesize
-        Dentro de cada bloque, $T=8$ hilos se reparten las celdas.
+        Dentro de cada bloque, $T=8$ hilos se reparten las capas.
         \alert{Comparten memoria}: no necesitan mensajes.
       \end{block}
       \begin{block}{Resultado}
@@ -343,10 +343,8 @@
   \vspace{1mm}
   \begin{alertblock}{Objetivo y alcance medido}
     \footnotesize
-    La configuración objetivo es $4\times8$ con $N=1024$ en un nodo de 32
-    hilos. En esta laptop medimos hasta $N=512$ (híbrido $2\times4$), con
-    comunicación $\sim1\%$ y memoria manejable; con VTK, $N=1024$ se acerca a
-    varios GB.
+    El objetivo $4\times8$ con $N=1024$ necesita un nodo de 32 hilos. En
+    nuestra laptop, de 8 núcleos, medimos con $N=512$.
   \end{alertblock}
 \end{frame}
 
@@ -395,76 +393,71 @@
 \end{frame}
 
 \begin{frame}{Rendimiento híbrido medido ($N=512$, 200 pasos)}
-  \centering
-  \scriptsize
-  \begin{tabular}{rrrrr}
-    \toprule
-    $P$ & $T$ & hilos totales & tiempo (s) & speedup vs $1\times1$ \\
-    \midrule
-    1 & 1  & 1  & 173.99 & 1.00 \\
-    1 & 2  & 2  & 93.45  & 1.86 \\
-    1 & 4  & 4  & 51.94  & 3.35 \\
-    1 & 8  & 8  & 32.51  & \textbf{5.35} \\
-    1 & 16 & 16 & 33.56  & 5.18 \\
-    2 & 2  & 4  & 57.53  & 3.02 \\
-    2 & 4  & 8  & 33.09  & 5.26 \\
-    2 & 8  & 16 & 38.02  & 4.58 \\
-    4 & 2  & 8  & 38.76  & 4.49 \\
-    4 & 4  & 16 & 35.17  & 4.95 \\
-    8 & 1  & 8  & 38.10  & 4.57 \\
-    8 & 2  & 16 & 40.42  & 4.30 \\
-    \bottomrule
-  \end{tabular}
-  \vspace{3mm}
-  \begin{block}{Condiciones}
-    \footnotesize
-    Ryzen 7 PRO 4750U (8 núcleos / 16 hilos), Docker, sin VTK,
-    \texttt{--bind-to none}. Masa conservada en todas las corridas.
-  \end{block}
-\end{frame}
-
-\begin{frame}{Lectura del paralelismo híbrido}
   \begin{columns}[T]
-    \begin{column}{0.56\textwidth}
+    \begin{column}{0.50\textwidth}
       \centering
-      \includegraphics[width=\textwidth]{scaling.png}
+      \footnotesize
+      \begin{tabular}{lrr}
+        \toprule
+        $P\times T$ & tiempo (s) & speedup \\
+        \midrule
+        $1\times1$ (serial)      & $173.99$ & $1.00\times$ \\
+        \midrule
+        \multicolumn{3}{l}{\alert{8 hilos en total}} \\
+        $1\times8$ (solo OpenMP) & $32.51$ & $\mathbf{5.35\times}$ \\
+        $2\times4$ (híbrido)     & $33.09$ & $5.26\times$ \\
+        $8\times1$ (solo BSP)    & $38.10$ & $4.57\times$ \\
+        $4\times2$ (híbrido)     & $38.76$ & $4.49\times$ \\
+        \midrule
+        \multicolumn{3}{l}{\alert{16 hilos en total}} \\
+        $1\times16$ (solo OpenMP) & $33.56$ & $5.18\times$ \\
+        $4\times4$ (híbrido)     & $35.17$ & $4.95\times$ \\
+        \bottomrule
+      \end{tabular}\par
+      \vspace{1.5mm}
+      {\scriptsize Ryzen 7 PRO 4750U, 8 núcleos / 16 hilos, Docker.\\
+      Las 12 configuraciones están en el informe.}
     \end{column}
-    \begin{column}{0.42\textwidth}
-      \begin{itemize}
+    \begin{column}{0.47\textwidth}
+      \begin{block}{Con los mismos 8 hilos}
         \footnotesize
-        \item El problema es \alert{memory-bound}: $1\times8$ llega a
-              $5.35\times$ sobre 8 núcleos físicos.
-        \item En un nodo, \alert{OpenMP puro} sigue siendo el mejor tiempo.
-        \item A igualdad de 8 hilos totales, el híbrido $2\times4$
-              ($5.26\times$) casi empata con $1\times8$ ($5.35\times$) y
-              \alert{supera al MPI puro} $8\times1$ ($4.57\times$).
-        \item $4\times4$ y $2\times8$ (16 hilos) no mejoran: SMT no duplica
-              núcleos y la barrera pesa más; $8\times2$ cae a $4.30\times$.
-      \end{itemize}
+        El híbrido $2\times4$ queda \alert{casi igual} que OpenMP puro y
+        supera a usar solo procesos.
+      \end{block}
+      \begin{block}{Con 16 hilos no mejora}
+        \footnotesize
+        La laptop tiene 8 núcleos físicos: los otros 8 hilos comparten
+        núcleo.
+      \end{block}
+      \begin{block}{Eficiencia}
+        \footnotesize
+        $5.35/8 \approx 67\%$ en el mejor caso.
+      \end{block}
     \end{column}
   \end{columns}
 \end{frame}
 
-\begin{frame}{Por qué el tamaño importa para el híbrido}
+\begin{frame}{¿Cuánto cuesta comunicar?}
   \begin{columns}[T]
-    \begin{column}{0.50\textwidth}
+    \begin{column}{0.52\textwidth}
       \centering
       \includegraphics[width=\textwidth]{comm_fraction.png}
     \end{column}
-    \begin{column}{0.48\textwidth}
-      \begin{itemize}
+    \begin{column}{0.46\textwidth}
+      \begin{block}{Se envía poco}
         \footnotesize
-        \item $N=256$: $2\times4$ daba $3.32\times$ vs.\ $5.72\times$ de
-              $1\times8$; la capa de procesos parecía solo un costo.
-        \item $N=512$: $2\times4$ sube a $5.26\times$ y la comunicación baja a
-              $\sim1\%$ del tiempo.
-        \item El modelo lo predice: comunicación/cómputo $\approx 2P/N$.
-        \item $4\times2$ ($12.6\%$) y $8\times1$ ($6.5\%$) muestran que tener
-              muchos procesos con poco trabajo por rank castiga la barrera BSP.
-        \item Con más nodos o mallas mayores, la capa de procesos pasa de ser
-              un costo a ser \alert{necesaria}; en un solo nodo, $2\times4$ es
-              la configuración híbrida razonable.
-      \end{itemize}
+        Cada proceso envía \alert{solo dos caras}: $528$ KB por paso, sin
+        importar cuántos procesos haya.
+      \end{block}
+      \begin{block}{Lo caro es esperar}
+        \footnotesize
+        En $4\times2$ son $106$ MB en $4.9$ s: muy lento para ser solo copia.
+        Casi todo es \alert{espera en \texttt{bsp\_sync}}.
+      \end{block}
+      \begin{block}{Mejor híbrido}
+        \footnotesize
+        $2\times4$: solo $1.1\%$ del tiempo en comunicación.
+      \end{block}
     \end{column}
   \end{columns}
 \end{frame}
@@ -483,13 +476,11 @@
           descomposición 1D, halos por superpaso BSP, OpenMP sobre el interior
           y salida VTK ensamblada; la salida paralela es idéntica byte a byte
           a la serial.
-    \item El tamaño experimental es clave: con $N=512$ el trabajo por hilo es
-          suficiente para que $2\times4$ ($5.26\times$) compita con OpenMP puro
-          ($5.35\times$), supere al MPI puro $8\times1$ ($4.57\times$) y la
-          comunicación sea $\sim1\%$.
-    \item En esta laptop ($8$ núcleos), OpenMP puro gana el tiempo mínimo,
-          mientras que la capa de procesos se vuelve necesaria al escalar a
-          más nodos o tamaños mayores.
+    \item Con 8 hilos y $N=512$, el híbrido $2\times4$ ($5.26\times$) queda casi
+          igual que OpenMP puro ($5.35\times$) y supera a usar solo procesos
+          ($4.57\times$).
+    \item En un solo equipo basta OpenMP. Los procesos se vuelven necesarios
+          al usar \alert{varios nodos}, donde no hay memoria compartida.
   \end{itemize}
 \end{frame}
 
@@ -498,8 +489,7 @@
     \footnotesize
     \item Probar el objetivo $4\times8$ en un nodo de 32 hilos o en un clúster
           y completar \emph{weak scaling}.
-    \item Explotar $N=1024$ sin VTK en un nodo con memoria suficiente:
-          $2.1$ GB para buffers y comunicación $<1\%$ del cómputo.
+    \item Probar $N=1024$ sin VTK: $2.1$ GB para los dos arreglos de estados.
     \item Agregar paredes reflectantes para un recipiente cerrado.
     \item Extender a un LGA térmico (partícula en reposo, energía) para
           capturar enfriamiento adiabático.
