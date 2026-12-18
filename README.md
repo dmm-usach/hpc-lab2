@@ -225,7 +225,8 @@ Genera:
   cámara), lo que confirma que los halos y la descomposición no alteran la
   física.
 - Cámara: `p_H = 1 atm`, `p_L = 0.1 atm` (razón 10:1); la densidad inicial
-  muestra los dos niveles y la expansión rompe la interfaz.
+  muestra los dos niveles. Como el borde en x es periódico, el gas se expande
+  por ambos lados y las dos ondas chocan (en `x≈80` con `N=128`).
 - Test de halos: `tests/halo.cpp` (0 errores).
 - Test híbrido: `tests/hello.cpp` (4 procesos × 4 hilos).
 
@@ -249,22 +250,25 @@ sin VTK, dentro de Docker:
 | 8 | 1 | 8 | 38.10 | 4.57 |
 | 8 | 2 | 16 | 40.42 | 4.30 |
 
-Lectura: el experimento usa `N=512` (dos mallas locales de ~260 MiB) para que
-la carga sea representativa: con `N=256` el trabajo por hilo era tan chico que
-la barrera BSP dominaba y `2×4` quedaba en 3.32× frente a 5.72× de `1×8`. Con
-`N=512`, en cambio, `2×4` (procesos + hilos) alcanza 5.26× y queda a 1.8% de
-OpenMP puro `1×8`, además de superar claramente al MPI puro `8×1` (4.57×).
-La fracción de comunicación de `2×4` baja a ~1% del tiempo de loop, coherente
-con el modelo `comunicación/cómputo ≈ 2P/N`.
+Lectura:
 
-En esta laptop de 8 núcleos el mejor tiempo absoluto sigue siendo OpenMP puro
-(`1×8`): los 16 hilos lógicos no duplican núcleos físicos y `4×4`/`2×8` no
-mejoran por SMT + barrera. La capa de procesos ya es competitiva en un nodo y
-se vuelve necesaria al cruzar nodos o con mallas más grandes. Para el objetivo
-`4×8` hace falta un nodo de 32 hilos; `N=1024` queda como caso de estudio
-(`~2.1 GB` solo en las dos mallas y riesgo de varios GB al escribir VTK).
+- Con 8 hilos en total, el híbrido `2×4` (5.26×) queda a 1.8% de solo OpenMP
+  `1×8` (5.35×) y supera a usar solo procesos BSP `8×1` (4.57×).
+- Con 16 hilos no mejora: la máquina tiene 8 núcleos físicos.
+- La comunicación es ~1.1% del loop en `2×4` y ~12.6% en `4×2`. No es por
+  volumen (`4×4` envía lo mismo por proceso y marca ~3.7%): casi todo es espera
+  en `bsp_sync`.
+- `2P/N` compara bytes enviados con celdas calculadas; no predice estos tiempos.
+- Un `N` mayor no favorece siempre al híbrido: de `N=256` a `N=512`, `2×4` y
+  `4×2` mejoran (3.32→5.26× y 3.15→4.49×), pero `4×4` y `8×2` empeoran
+  (5.24→4.95× y 5.09→4.30×).
+- En un solo equipo basta OpenMP. Los procesos se vuelven necesarios con varios
+  nodos, donde no hay memoria compartida.
 
-Reproducir esta tabla:
+El objetivo `4×8` necesita un nodo de 32 hilos; `N=1024` queda como caso de
+estudio (`~2.1 GB` solo en las dos mallas y varios GB más al escribir VTK).
+
+Reproducir esta tabla (dentro del contenedor):
 
 ```bash
 N=512 STEPS=200 CONFIGS="1x1 1x2 1x4 1x8 1x16 2x2 2x4 2x8 4x2 4x4 8x1 8x2" \
@@ -298,7 +302,8 @@ N=512 STEPS=200 CONFIGS="1x1 1x2 1x4 1x8 1x16 2x2 2x4 2x8 4x2 4x4 8x1 8x2" \
 
 ## Limitaciones y trabajo futuro
 
-- Modelo LGA 6-velocidades: anisotropía cúbica y poca termalización; se puede
+- Modelo LGA 6-velocidades: anisotropía cúbica (no reproduce Navier–Stokes) y
+  poca termalización; se puede
   mejorar con partícula en reposo, más direcciones o reglas de colisión
   específicas.
 - La cámara ya está implementada (escalón o `RAMP`); falta la opción de paredes

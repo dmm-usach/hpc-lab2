@@ -7,7 +7,7 @@ corregir o extender este proyecto sin reconstruir el contexto.
 - **Autores:** Gonzalo Ahumada y Daniel Muñoz.
 - **Curso:** Laboratorio 2 — High Performance Computing, Universidad de
   Santiago de Chile.
-- **Última actualización:** 2026-11-26.
+- **Última actualización:** 2026-12-18 (ver §2.5).
 - **Estado:** implementación, validación, informe y presentación terminados.
   Quedan pendientes experimentales (nodo de 32 hilos, paredes reflectantes,
   modelo térmico) que no bloquean la entrega.
@@ -15,10 +15,9 @@ corregir o extender este proyecto sin reconstruir el contexto.
 > **Advertencia importante para quien revise:**
 > - El **informe** (`docs/informe.pdf`) **sí incluye resultados**.
 > - La **presentación que se expone en clase** es `docs/presentacion_clase.pdf`
->   (fuente `docs/presentacion_clase.tex`, 14 páginas): solo sistema, reglas
->   del CA y paralelización híbrida, que es lo que pidió el profesor. Sus
->   slides son **copias** de `presentacion.tex`, no están enlazadas: editar
->   **solo** `presentacion_clase.tex` para la clase.
+>   (fuente `docs/presentacion_clase.tex`, 21 páginas): sistema, reglas del CA,
+>   paralelización híbrida, validación y resultados. No está enlazada con
+>   `presentacion.tex`: editar **solo** `presentacion_clase.tex` para la clase.
 > - La **presentación completa** (`docs/presentacion.pdf`) es una **propuesta**: no
 >   incluye resultados, solo problema, modelo, decisiones, plan de validación,
 >   plan de experimentos, riesgos y alternativas. No agregar métricas de
@@ -126,6 +125,40 @@ La documentación original del curso está en `ejemplos/`:
 - Los auxiliares de LaTeX (`docs/*.aux`, `.log`, `.out`, `.toc`, `.nav`,
   `.snm`, `.vrb`, `.fls`, `.fdb_latexmk`) son generados; se pueden limpiar con
   `latexmk -c` en `docs/`.
+
+### 2.5 Revisión del 2026-12-18
+
+Las mediciones no cambiaron; sí las explicaciones y algunas figuras.
+
+**Corregido en la presentación y el informe:**
+
+- `hybrid_threads.png` e `hybrid_4x8.png`: cada hilo toma **capas contiguas en
+  x** (`collapse(3)` + `schedule(static)`), no franjas en y.
+- `halo_exchange.png`: `ghost_lo`, `face_lo`, `face_hi` y `ghost_hi` en su lado.
+- `scaling.png`: incluye 2×2 y cada etiqueta está junto a su punto.
+- Cámara: la banda densa del paso 100 es el **choque de dos ondas**, porque el
+  borde en x es periódico.
+- Rendimiento: se quitó "memory-bound" y "poco trabajo por rank" (ver §10).
+- Navier–Stokes: un retículo de 6 direcciones no es isótropo y no las reproduce.
+- Con `N=512` y 8 hilos son 16.8 M de celdas por hilo (4.2 M es con 32 hilos).
+- Informe, apéndice B: las variables de `scaling.sh` van **dentro** de
+  `bash -lc`; `docker_shell.sh` no las pasa al contenedor.
+- Fechas fijas al 21 de diciembre y separadores con el nombre del presentador.
+
+**Comprobado aparte:** `gas.cpp` sin cambios, compilado con un reemplazo mínimo
+de BSPlib (no versionado), da `.vti` idénticos entre `P=1` y `P=2,3,4` (esfera,
+`N=64`) y entre `P=1` y `P=3,4` (cámara, `N=128`), y las mismas masas de §9.2.
+
+**Pendiente de decidir:**
+
+- **Tablas de colisión sesgadas hacia z.** `build_collision_table` elige el
+  destino con reemplazo, así que las tablas no son biyectivas. En un gas uniforme
+  con `ρ=0.3`, tras 400 pasos, el 39% de las partículas queda en ±z en vez del
+  33%. No afecta masa, momento ni la comparación serial/paralelo. Se arregla
+  generando cada tabla como una **permutación** del grupo (probado: vuelve a
+  33%), pero obliga a regenerar las figuras de la cámara.
+- **Repeticiones.** `scaling.sh` corre cada configuración una vez. Si la tabla
+  salió de una sola corrida, conviene repetirla o declararlo en el informe.
 
 ---
 
@@ -440,6 +473,9 @@ La densidad objetivo se muestrea dirección por dirección usando un hash de
 - **x:** periódico, implementado como anillo entre ranks.
 - **y,z:** periódico, copiando localmente los planos opuestos en los halos.
 
+En la cámara, la zona de alta presión limita con la de baja tanto en la interfaz
+como en `x=0`, así que el gas se expande por ambos lados.
+
 No hay paredes reflectantes. Para un recipiente cerrado habría que reflejar
 las partículas en las caras (invertir el bit normal).
 
@@ -515,7 +551,8 @@ hilo maestro.
 
 - `omp_set_num_threads(T)` al inicio.
 - `#pragma omp parallel for collapse(3) schedule(static)` en `collide`,
-  `stream`, `init_state`, `local_stats`, densidad.
+  `stream`, `init_state`, `local_stats`, densidad. Como x es el lazo externo,
+  cada hilo recibe un grupo de capas contiguas en x.
 - `fill_yz_ghosts` paraleliza sobre x.
 - `local_stats` usa `reduction(+:mass,px,py,pz)`.
 - `sample_profile` paraleliza sobre x (no sobre y,z) para evitar carreras en
@@ -737,17 +774,20 @@ buffers locales ≈260 MiB):
 
 Interpretación:
 
-- El problema es **memory-bound**.
-- En un solo nodo, el menor tiempo es **OpenMP puro** (1×8, 5.35×); 1×16 no
-  mejora porque la máquina tiene 8 núcleos físicos y SMT no aporta.
-- El experimento **debe ser suficientemente grande**: con `N=256`, 2×4 daba
-  3.32× vs 5.72× de 1×8 y la capa de procesos parecía solo un costo. Con
-  `N=512`, 2×4 sube a 5.26× (solo 1.8% más lento que 1×8) y supera al MPI puro
-  8×1 (4.57×); la comunicación de 2×4 baja a ≈1% del loop (modelo `2P/N`).
-- `4×2` (12.6% comm) y `8×1` (6.5% comm) muestran que tener demasiados
-  procesos con poco trabajo por rank castiga la barrera BSP.
-- Los 16 hilos lógicos no mejoran (1×16 5.18×, 4×4 4.95×, 2×8 4.58×, 8×2
-  4.30×).
+- Con 8 hilos, el menor tiempo es de solo OpenMP (1×8, 5.35×, eficiencia 67%).
+  El híbrido 2×4 queda a 1.8% (5.26×) y supera a solo procesos BSP (8×1, 4.57×).
+- **No afirmar que es memory-bound:** no se midió. 1×8 mueve ~5 GB/s (estimando
+  6 bytes por celda y paso), muy por debajo de lo que da esa memoria.
+- La comunicación es ~1.1% en 2×4 y ~12.6% en 4×2. No es volumen: 4×4 envía lo
+  mismo por proceso y marca ~3.7%. En 4×2 son 106 MB por proceso en 4.9 s: casi
+  todo es **espera en `bsp_sync`**. Se confirma si `compute_max_s` de 4×2 en el
+  CSV se acerca al tiempo total (38.8 s).
+- `2P/N` compara bytes con celdas, no tiempos: **no predice** esos porcentajes.
+- Un `N` mayor no favorece siempre al híbrido: de `N=256` a `N=512`, 2×4 y 4×2
+  mejoran (3.32→5.26× y 3.15→4.49×), pero 4×4 y 8×2 empeoran (5.24→4.95× y
+  5.09→4.30×).
+- Con 16 hilos no mejora (1×16 5.18×, 4×4 4.95×, 2×8 4.58×, 8×2 4.30×): hay 8
+  núcleos físicos.
 - El objetivo 4×8 requiere un nodo de 32 hilos; `N=1024` (~2.1 GB solo en
   mallas) queda como propuesta para ese nodo, con cuidado por los buffers VTK.
 - Resultados guardados en `results/scaling_n512_s200_*.csv` (ignorado por git).
@@ -806,12 +846,12 @@ latexmk -pdf presentacion_clase.tex
 
 | Archivo | Qué muestra | Dónde |
 |---|---|---|
-| `chamber_slices.png` | Cortes de la cámara en 4 tiempos | Informe |
+| `chamber_slices.png` | Cortes de la cámara en 4 tiempos | Informe y presentación |
 | `spacetime_chamber.png` | Diagrama espacio-temporal | Informe |
 | `evolution_chamber.png` | Métricas globales | Informe |
 | `evolution_chamber.gif` | Animación del perfil | Informe (texto) |
 | `scaling.png` | Tiempo y speedup | Informe |
-| `comm_fraction.png` | Fracción de comunicación | Informe |
+| `comm_fraction.png` | Fracción de comunicación (sin 2×2) | Informe y presentación |
 
 ### 11.4 Figuras auxiliares no versionadas
 
@@ -872,8 +912,8 @@ python3 scripts/plot_evolution.py
 
 ### 12.2 Limitaciones físicas
 
-- LGA 6-velocidades: anisotropía cúbica, poca termalización, ondas
-  artificiales.
+- LGA 6-velocidades: anisotropía cúbica (no reproduce Navier–Stokes), poca
+  termalización, ondas artificiales.
 - Gas ideal: sin virial; a 1 atm la corrección es 0.05%, aceptable.
 - Sin ecuación de energía: temperatura constante.
 - Coeficientes de transporte no son los del neón real.
@@ -887,7 +927,7 @@ python3 scripts/plot_evolution.py
 5. Optimizar streaming (`-march=native`, sin ramas) y evaluar 2D/3D
    decomposition.
 6. Tests CTest con aserciones de invariantes y comparación P=1 vs P=4.
-7. Revisión final de PDF/Beamer (contenido, estilo, autoría).
+7. Decidir sobre las tablas de colisión y las repeticiones (§2.5).
 
 ---
 
