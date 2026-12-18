@@ -15,7 +15,7 @@ corregir o extender este proyecto sin reconstruir el contexto.
 > **Advertencia importante para quien revise:**
 > - El **informe** (`docs/informe.pdf`) **sí incluye resultados**.
 > - La **presentación que se expone en clase** es `docs/presentacion_clase.pdf`
->   (fuente `docs/presentacion_clase.tex`, 21 páginas): sistema, reglas del CA,
+>   (fuente `docs/presentacion_clase.tex`, 20 páginas): sistema, reglas del CA,
 >   paralelización híbrida, validación y resultados. No está enlazada con
 >   `presentacion.tex`: editar **solo** `presentacion_clase.tex` para la clase.
 > - La **presentación completa** (`docs/presentacion.pdf`) es una **propuesta**: no
@@ -804,13 +804,13 @@ usarlas para medir rendimiento. La tabla se midió sin perfil.
 - `docs/informe.pdf` (16 páginas, fuente `docs/informe.tex`):
   modelo, reglas, paralelización, validación, resultados, evolución temporal
   y apéndices. **Incluye resultados.**
-- `docs/presentacion_clase.pdf` (21 páginas, fuente
+- `docs/presentacion_clase.pdf` (20 páginas, fuente
   `docs/presentacion_clase.tex`): **presentación final que se presenta en
   clase**. Incluye sistema, reglas del CA, paralelización híbrida (dos
   niveles, superpaso BSP y "Justificación del diseño híbrido" con la
   configuración objetivo 4×8 / N=1024), validación, resultados medidos con
   `N=512` (tabla resumida; la completa está en el informe), costo de
-  comunicación y conclusiones/trabajo futuro. Los separadores indican quién
+  comunicación y conclusiones. Los separadores indican quién
   presenta cada parte (`\parte{título}{temas}{nombre}`). Sus primeras
   slides se copiaron desde `presentacion.tex`; los cambios para la clase se
   hacen solo aquí.
