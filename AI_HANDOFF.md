@@ -764,13 +764,14 @@ usarlas para medir rendimiento. La tabla se midió sin perfil.
 - `docs/informe.pdf` (16 páginas, fuente `docs/informe.tex`):
   modelo, reglas, paralelización, validación, resultados, evolución temporal
   y apéndices. **Incluye resultados.**
-- `docs/presentacion_clase.pdf` (22 páginas, fuente
+- `docs/presentacion_clase.pdf` (21 páginas, fuente
   `docs/presentacion_clase.tex`): **presentación final que se presenta en
   clase**. Incluye sistema, reglas del CA, paralelización híbrida (dos
   niveles, superpaso BSP y "Justificación del diseño híbrido" con la
   configuración objetivo 4×8 / N=1024), validación, resultados medidos con
   `N=512` (tabla resumida; la completa está en el informe), costo de
-  comunicación y conclusiones/trabajo futuro. Sus primeras
+  comunicación y conclusiones/trabajo futuro. Los separadores indican quién
+  presenta cada parte (`\parte{título}{temas}{nombre}`). Sus primeras
   slides se copiaron desde `presentacion.tex`; los cambios para la clase se
   hacen solo aquí.
 - `docs/presentacion.pdf` (29 páginas con divisores de sección, fuente

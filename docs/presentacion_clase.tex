@@ -23,14 +23,26 @@
   \draw[green!45!black,thick] (0,0) circle (0.15);
   \draw[green!45!black,thick] (-0.075,0) -- (-0.02,-0.06) -- (0.08,0.065);}}
 
-% Divisor de sección: una slide con el título de la sección que comienza
+% Separador de parte: título, temas y quién presenta.
+% Uso: \parte{Título}{Tema 1 \sep Tema 2}{Nombre}
+\newcommand{\sep}{\textperiodcentered\ }
+\newcommand{\partetemas}{}
+\newcommand{\partepresenta}{}
+\newcommand{\parte}[3]{%
+  \renewcommand{\partetemas}{#2}%
+  \renewcommand{\partepresenta}{#3}%
+  \section{#1}}
 \setbeamertemplate{section page}{
   \centering
-  {\usebeamercolor[fg]{structure}\large Sección \insertsectionnumber\par}
+  {\usebeamercolor[fg]{structure}\Large Parte \insertsectionnumber\par}
   \vspace{3mm}
   \begin{beamercolorbox}[sep=12pt,center,rounded=true,shadow=true]{title}
     \usebeamerfont{title}\insertsectionhead\par
   \end{beamercolorbox}
+  \vspace{3mm}
+  {\small\partetemas\par}
+  \vspace{9mm}
+  {\usebeamercolor[fg]{structure}Presenta: \textbf{\partepresenta}\par}
 }
 \AtBeginSection[]{
   \begin{frame}[plain,noframenumbering]
@@ -52,7 +64,9 @@
 \end{frame}
 
 % ---------------------------------------------------------------------------
-\section{El sistema}
+\parte{Sistema y reglas del autómata}
+      {Problema \sep Gas ideal \sep Condición inicial \sep Reglas}
+      {Daniel Muñoz}
 % ---------------------------------------------------------------------------
 
 \begin{frame}{Problema}
@@ -132,10 +146,6 @@
     \end{column}
   \end{columns}
 \end{frame}
-
-% ---------------------------------------------------------------------------
-\section{Reglas del autómata celular}
-% ---------------------------------------------------------------------------
 
 \begin{frame}{Estado del autómata}
   \begin{columns}[T]
@@ -240,7 +250,9 @@
 \end{frame}
 
 % ---------------------------------------------------------------------------
-\section{Paralelización híbrida}
+\parte{Paralelización híbrida}
+      {Dos niveles \sep Superpaso BSP \sep Justificación del diseño}
+      {Gonzalo Ahumada}
 % ---------------------------------------------------------------------------
 
 \begin{frame}{La idea: dividir el cubo en dos niveles}
@@ -349,7 +361,9 @@
 \end{frame}
 
 % ---------------------------------------------------------------------------
-\section{Validación y resultados}
+\parte{Validación}
+      {La física no depende de $P$ \sep Expansión de la cámara}
+      {Daniel Muñoz}
 % ---------------------------------------------------------------------------
 
 \begin{frame}{Validación: la física no depende de $P$}
@@ -391,6 +405,12 @@
   {\scriptsize Cámara $10{:}1$, $N=128$. Borde en $x$ \alert{periódico}: el gas sale
   por ambos lados y las ondas chocan en $x\approx80$.}
 \end{frame}
+
+% ---------------------------------------------------------------------------
+\parte{Resultados y conclusiones}
+      {Rendimiento \sep Costo de comunicar \sep Conclusiones}
+      {Gonzalo Ahumada}
+% ---------------------------------------------------------------------------
 
 \begin{frame}{Rendimiento híbrido medido ($N=512$, 200 pasos)}
   \begin{columns}[T]
@@ -461,10 +481,6 @@
     \end{column}
   \end{columns}
 \end{frame}
-
-% ---------------------------------------------------------------------------
-\section{Conclusiones}
-% ---------------------------------------------------------------------------
 
 \begin{frame}{Conclusiones}
   \begin{itemize}
