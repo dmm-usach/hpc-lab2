@@ -739,9 +739,18 @@ Interface}, \url{https://www.openmp.org/}.
 
 % ---------------------------------------------------------------------------
 \appendix
-\section{Detalles de BSPonMPI}
+\section*{Apéndices}
+\addcontentsline{toc}{section}{Apéndices}
 
-BSPonMPI implementa BSPlib sobre MPI. Puntos a tener en cuenta:
+Material de apoyo para quien quiera revisar o ejecutar el código: las
+particularidades de la librería BSP utilizada (apéndice~\ref{ap:bsponmpi}) y los
+comandos para repetir los experimentos (apéndice~\ref{ap:repro}).
+
+\section{Detalles de BSPonMPI}
+\label{ap:bsponmpi}
+
+BSPonMPI implementa BSPlib sobre MPI. Estos son los aspectos de la librería que
+influyeron en la implementación:
 \begin{itemize}[leftmargin=*]
   \item \texttt{bsp\_init} es obligatorio.
   \item \texttt{bsp\_get\_tag} devuelve el tamaño del payload \emph{más} el
@@ -758,6 +767,10 @@ BSPonMPI implementa BSPlib sobre MPI. Puntos a tener en cuenta:
 \end{itemize}
 
 \section{Reproducibilidad}
+\label{ap:repro}
+
+Comandos para construir el entorno, ejecutar los tests, repetir las mediciones de
+la tabla~\ref{tab:perf} y regenerar las figuras.
 
 \begin{lstlisting}[language=bash,style=cpp]
 # entorno
