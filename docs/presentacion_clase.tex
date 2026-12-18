@@ -446,12 +446,7 @@
       \end{block}
       \begin{block}{Con 16 hilos no mejora}
         \footnotesize
-        La laptop tiene 8 núcleos físicos: los otros 8 hilos comparten
-        núcleo.
-      \end{block}
-      \begin{block}{Eficiencia}
-        \footnotesize
-        $5.35/8 \approx 67\%$ en el mejor caso.
+        La laptop tiene solo \alert{8 núcleos físicos}.
       \end{block}
     \end{column}
   \end{columns}
@@ -466,51 +461,41 @@
     \begin{column}{0.46\textwidth}
       \begin{block}{Se envía poco}
         \footnotesize
-        Cada proceso envía \alert{solo dos caras}: $528$ KB por paso, sin
-        importar cuántos procesos haya.
+        Cada proceso envía \alert{solo dos caras} por paso.
       \end{block}
       \begin{block}{Lo caro es esperar}
         \footnotesize
-        En $4\times2$ son $106$ MB en $4.9$ s: muy lento para ser solo copia.
-        Casi todo es \alert{espera en \texttt{bsp\_sync}}.
+        En $4\times2$, casi todo es \alert{espera en \texttt{bsp\_sync}}.
       \end{block}
       \begin{block}{Mejor híbrido}
         \footnotesize
-        $2\times4$: solo $1.1\%$ del tiempo en comunicación.
+        $2\times4$: solo $1.1\%$ del tiempo.
       \end{block}
     \end{column}
   \end{columns}
 \end{frame}
 
 \begin{frame}{Conclusiones}
-  \begin{itemize}
-    \footnotesize
-    \item Se implementó un autómata celular LGA 3D con reglas locales que
-          conservan masa y momento exactamente, con mapeo físico a neón y dos
-          geometrías iniciales.
-    \item El esquema híbrido BSPlib + OpenMP funciona de extremo a extremo:
-          descomposición 1D, halos por superpaso BSP, OpenMP sobre el interior
-          y salida VTK ensamblada; la salida paralela es idéntica byte a byte
-          a la serial.
-    \item Con 8 hilos y $N=512$, el híbrido $2\times4$ ($5.26\times$) queda casi
-          igual que OpenMP puro ($5.35\times$) y supera a usar solo procesos
-          ($4.57\times$).
-    \item En un solo equipo basta OpenMP. Los procesos se vuelven necesarios
-          al usar \alert{varios nodos}, donde no hay memoria compartida.
-  \end{itemize}
+  \begin{block}{Es correcto}
+    La salida paralela es \alert{idéntica a la serial}, byte a byte.
+  \end{block}
+  \vspace{2mm}
+  \begin{block}{El híbrido casi no cuesta}
+    Con 8 hilos, el híbrido $2\times4$ llega a $5.26\times$ y solo OpenMP a $5.35\times$.
+  \end{block}
+  \vspace{2mm}
+  \begin{block}{Cuándo conviene}
+    En un equipo basta OpenMP. Con \alert{varios nodos} se necesitan procesos.
+  \end{block}
 \end{frame}
 
 \begin{frame}{Limitaciones y trabajo futuro}
   \begin{itemize}
-    \footnotesize
-    \item Probar el objetivo $4\times8$ en un nodo de 32 hilos o en un clúster
-          y completar \emph{weak scaling}.
-    \item Probar $N=1024$ sin VTK: $2.1$ GB para los dos arreglos de estados.
-    \item Agregar paredes reflectantes para un recipiente cerrado.
-    \item Extender a un LGA térmico (partícula en reposo, energía) para
-          capturar enfriamiento adiabático.
-    \item Exportar presión y velocidad al VTK y optimizar el streaming
-          (vectorización, eliminar ramas, descomposición 2D/3D).
+    \setlength{\itemsep}{5mm}
+    \item \alert{Falta medir el objetivo:} correr $4\times8$ con $N=1024$ en un
+          nodo de 32 hilos.
+    \item \alert{Bordes periódicos:} agregar paredes reflectantes.
+    \item \alert{Modelo isotérmico:} extenderlo a un modelo térmico.
   \end{itemize}
 \end{frame}
 
