@@ -1,0 +1,2 @@
+P,T,threads,time_loop_s,compute_max_s,comm_max_s,mass0,mass1
+4,8,32,285.428989,279.785618,6.428282,26356640,26356640

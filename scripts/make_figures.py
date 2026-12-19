@@ -104,7 +104,7 @@ def save_scaling():
         ("1×4", 1, 4, 4, 51.940979, 0.058579),
         ("1×8", 1, 8, 8, 32.511121, 0.094842),
         ("1×16", 1, 16, 16, 33.558825, 0.062355),
-        ("2×2", 2, 2, 4, 57.53, None),  # comm_max no quedó registrado aquí
+        ("2×2", 2, 2, 4, 57.534151, 0.496990),
         ("2×4", 2, 4, 8, 33.092350, 0.347587),
         ("2×8", 2, 8, 16, 38.021352, 1.241483),
         ("4×2", 4, 2, 8, 38.756247, 4.875211),
@@ -151,7 +151,7 @@ def save_scaling():
     plt.close(fig)
 
     # Fracción de comunicación (solo configuraciones con P>1)
-    sel = [d for d in data if d[1] > 1 and d[5] is not None]
+    sel = [d for d in data if d[1] > 1]
     fig, ax = plt.subplots(figsize=(6.4, 3.4), constrained_layout=True)
     frac = [100.0 * d[5] / d[4] for d in sel]
     ax.bar([d[0] for d in sel], frac, color=[cmap[d[1]] for d in sel])

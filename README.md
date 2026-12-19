@@ -265,8 +265,11 @@ Lectura:
 - En un solo equipo basta OpenMP. Los procesos se vuelven necesarios con varios
   nodos, donde no hay memoria compartida.
 
-El objetivo `4×8` necesita un nodo de 32 hilos; `N=1024` queda como caso de
-estudio (`~2.1 GB` solo en las dos mallas y varios GB más al escribir VTK).
+El objetivo `4×8` necesita un nodo de 32 hilos; en esta laptop se midió
+igualmente: a `N=512` la mediana de `4×8` fue 38.96 s (vs. 32.79 s de `1×8`) y
+`N=1024` con `4×8` completó en 285.43 s (~2.1 GB solo en las dos mallas).
+Las mediciones están versionadas en `docs/mediciones/`; ver
+`docs/MEDICIONES_4x8.md` y `docs/mediciones/README.md`.
 
 Reproducir esta tabla (dentro del contenedor):
 
@@ -291,6 +294,7 @@ N=512 STEPS=200 CONFIGS="1x1 1x2 1x4 1x8 1x16 2x2 2x4 2x8 4x2 4x4 8x1 8x2" \
 ├── data/                # salida .vti y CSV (ignorada por git)
 ├── results/             # CSV de scaling (ignorado por git)
 ├── docs/
+│   ├── mediciones/      # CSV versionados de scaling y 4×8
 │   ├── informe.tex / informe.pdf
 │   ├── presentacion_clase.tex / .pdf   # versión para la clase (se presenta)
 │   ├── presentacion.tex / presentacion.pdf   # propuesta completa (referencia)

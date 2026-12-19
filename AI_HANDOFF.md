@@ -790,7 +790,11 @@ Interpretación:
   núcleos físicos.
 - El objetivo 4×8 requiere un nodo de 32 hilos; `N=1024` (~2.1 GB solo en
   mallas) queda como propuesta para ese nodo, con cuidado por los buffers VTK.
-- Resultados guardados en `results/scaling_n512_s200_*.csv` (ignorado por git).
+- Se midió igualmente `4×8` en esta laptop (ver `docs/MEDICIONES_4x8.md` y
+  `docs/mediciones/`): a `N=512`, medianas de 5 repeticiones: `1×8` 32.79 s,
+  `4×8` 38.96 s; a `N=1024`, `4×8` 285.43 s (masa 26356640, ΔM=0).
+- Resultados y CSV versionados en `docs/mediciones/`; los crudos temporales
+  siguen en `results/` (ignorado por git).
 
 **Ojo:** las corridas con `PROFILE_CSV` agregan un `bsp_sync` por paso; no
 usarlas para medir rendimiento. La tabla se midió sin perfil.
