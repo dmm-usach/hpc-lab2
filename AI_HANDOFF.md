@@ -807,8 +807,8 @@ usarlas para medir rendimiento. La tabla se midió sin perfil.
 - `docs/presentacion_clase.pdf` (20 páginas, fuente
   `docs/presentacion_clase.tex`): **presentación final que se presenta en
   clase**. Incluye sistema, reglas del CA, paralelización híbrida (dos
-  niveles, superpaso BSP y "Justificación del diseño híbrido" con la
-  configuración objetivo 4×8 / N=1024), validación, resultados medidos con
+  niveles, superpaso BSP y "Justificación del diseño híbrido" con lo
+  que se midió, N=512), validación, resultados medidos con
   `N=512` (gráfico con 7 configuraciones; la tabla completa está en el informe), costo de
   comunicación y conclusiones. Los separadores indican quién
   presenta cada parte (`\parte{título}{temas}{nombre}`). Sus primeras
@@ -840,7 +840,9 @@ latexmk -pdf presentacion_clase.tex
 | `communication_volume.png` | Qué se comunica (2D) | Informe y presentación |
 | `communication_volume_3d.png` | Vista 3D del subdominio | Informe y presentación |
 | `halo_exchange.png` | Detalle `bsp_put`/`bsp_sync` | Informe y presentación |
-| `hybrid_threads.png` | Procesos × hilos | Informe y presentación |
+| `hybrid_threads.png` | Procesos × hilos, 4×4 | Informe |
+| `hybrid_4x8.png` | Procesos × hilos, 4×8 | Propuesta (`presentacion.tex`) |
+| `hybrid_2x4.png` | Procesos × hilos, 2×4 | Presentación de clase |
 
 ### 11.3 Figuras de resultados
 

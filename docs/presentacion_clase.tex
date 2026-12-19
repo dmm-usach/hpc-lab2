@@ -262,7 +262,7 @@
   \begin{columns}[T]
     \begin{column}{0.56\textwidth}
       \centering
-      \includegraphics[width=\textwidth]{hybrid_4x8.png}\par
+      \includegraphics[width=\textwidth]{hybrid_2x4.png}\par
       \vspace{1mm}
       {\footnotesize \textcolor{halo}{\rule{2.5mm}{2.5mm}}\ \textbf{Halos} (capas
       fantasma): copia del borde del vecino}
@@ -270,18 +270,18 @@
     \begin{column}{0.42\textwidth}
       \begin{block}{Procesos (BSPlib)}
         \footnotesize
-        El cubo se corta en $P=4$ bloques de capas en $x$. Cada proceso tiene
-        \alert{su propia memoria}: no ve los datos de los otros.
+        El cubo se corta en $P=2$ bloques de capas en $x$. Cada proceso tiene
+        \alert{su propia memoria}: no ve los datos del otro.
       \end{block}
       \begin{block}{Hilos (OpenMP)}
         \footnotesize
-        Dentro de cada bloque, $T=8$ hilos se reparten las capas.
+        Dentro de cada bloque, $T=4$ hilos se reparten las capas.
         \alert{Comparten memoria}: no necesitan mensajes.
       \end{block}
-      \begin{block}{Configuración objetivo}
+      \begin{block}{Nuestro mejor híbrido}
         \footnotesize
-        4 procesos $\times$ 8 hilos por proceso\\
-        = \alert{32 hilos en total}.
+        2 procesos $\times$ 4 hilos = \alert{8 hilos}, tantos como núcleos
+        físicos.
       \end{block}
     \end{column}
   \end{columns}
@@ -329,13 +329,13 @@
           minimum width=\textwidth, minimum height=2.05cm] (panel) {};
     \node[anchor=north west, text=white, font=\small]
       at ([xshift=3mm,yshift=-1.5mm]panel.north west)
-      {\textbf{Configuración objetivo:} un nodo de 32 hilos};
+      {\textbf{Lo que medimos:} una laptop de 8 núcleos físicos};
     \node[tile] at ([yshift=-3mm]panel.center -| {$(panel.west)!0.17!(panel.east)$})
-      {{\LARGE\bfseries 4}\\[0.5mm]{\scriptsize Procesos BSPlib\strut}};
+      {{\LARGE\bfseries 512}\\[0.5mm]{\scriptsize Celdas por dimensión\strut}};
     \node[tile] at ([yshift=-3mm]panel.center)
-      {{\LARGE\bfseries 8}\\[0.5mm]{\scriptsize Hilos OpenMP por proceso\strut}};
+      {{\LARGE\bfseries 12}\\[0.5mm]{\scriptsize Combinaciones procesos $\times$ hilos\strut}};
     \node[tile] at ([yshift=-3mm]panel.center -| {$(panel.west)!0.83!(panel.east)$})
-      {{\LARGE\bfseries 1024}\\[0.5mm]{\scriptsize Celdas por dimensión\strut}};
+      {{\LARGE\bfseries 16}\\[0.5mm]{\scriptsize Hilos en total, como máximo\strut}};
   \end{tikzpicture}}
 
   \vspace{3mm}
@@ -345,19 +345,19 @@
       \footnotesize
       \checkicon\ \textbf{Distribución equilibrada}\par
       \vspace{0.5mm}
-      256 capas por proceso.
+      Cada proceso recibe las mismas capas.
     \end{column}
     \begin{column}{0.32\textwidth}
       \footnotesize
       \checkicon\ \textbf{Comunicación eficiente}\par
       \vspace{0.5mm}
-      Dos caras por proceso y paso.
+      Dos caras por proceso y paso: 528~KB.
     \end{column}
     \begin{column}{0.32\textwidth}
       \footnotesize
-      \checkicon\ \textbf{Carga computacional}\par
+      \checkicon\ \textbf{Carga suficiente}\par
       \vspace{0.5mm}
-      33,5 millones de celdas por hilo; 2,1~GB en total para las dos mallas.
+      134 millones de celdas; 268~MB en las dos mallas.
     \end{column}
   \end{columns}
 
@@ -370,13 +370,13 @@
           minimum width=\dimexpr\textwidth-1pt\relax, minimum height=1.75cm] (panel) {};
     \node[anchor=north west, text=block title.bg, font=\small]
       at ([xshift=3mm,yshift=-1.5mm]panel.north west)
-      {\textbf{Entorno experimental:} lo que medimos, en una laptop};
+      {\textbf{Ejemplo, híbrido $\mathbf{2\times4}$:} 2 procesos con 4 hilos cada uno};
     \node[dato] at ([yshift=-3mm]panel.center -| {$(panel.west)!0.17!(panel.east)$})
-      {{\large\bfseries\strut $\mathbf{N=512}$}\\[-0.3mm]{\scriptsize celdas por dimensión\strut}};
+      {{\large\bfseries\strut 256 capas}\\[-0.3mm]{\scriptsize por proceso\strut}};
     \node[dato] at ([yshift=-3mm]panel.center)
-      {{\large\bfseries\strut hasta 16}\\[-0.3mm]{\scriptsize hilos en total\strut}};
+      {{\large\bfseries\strut 64 capas}\\[-0.3mm]{\scriptsize por hilo\strut}};
     \node[dato] at ([yshift=-3mm]panel.center -| {$(panel.west)!0.83!(panel.east)$})
-      {{\large\bfseries\strut 8 núcleos}\\[-0.3mm]{\scriptsize físicos, 16 hilos lógicos\strut}};
+      {{\large\bfseries\strut 16,8 millones}\\[-0.3mm]{\scriptsize de celdas por hilo\strut}};
   \end{tikzpicture}}
 \end{frame}
 
@@ -454,7 +454,7 @@
       \vspace{1mm}
       {\scriptsize \textbf{Condiciones:} $N=512$, 200 pasos, sin VTK. Ryzen 7 PRO
       4750U (8 núcleos físicos, 16 hilos lógicos), Docker. Las 12
-      configuraciones están en el informe.\par}
+      combinaciones están en el informe.\par}
     \end{column}
   \end{columns}
 \end{frame}
