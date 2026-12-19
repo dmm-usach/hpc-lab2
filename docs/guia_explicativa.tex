@@ -1,0 +1,779 @@
+% ---------------------------------------------------------------------------
+%  Guía didáctica del simulador de gas (LGA 3D + paralelismo híbrido)
+%  Pensada para quien sabe química y gases ideales, pero no mecánica
+%  estadística, autómatas celulares ni paralelización.
+% ---------------------------------------------------------------------------
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish]{babel}
+\usepackage[a4paper,margin=2.3cm,headheight=14pt]{geometry}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{babel,arrows.meta,positioning,calc,shapes.geometric,
+                decorations.pathreplacing,fit,backgrounds}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{figs/}}
+
+% ------------------------------- colores -----------------------------------
+\definecolor{azul}{HTML}{1F5C99}
+\definecolor{azulosc}{HTML}{12395F}
+\definecolor{azulclaro}{HTML}{DCE9F5}
+\definecolor{naranja}{HTML}{D9741E}
+\definecolor{naranjaclaro}{HTML}{FBEBDC}
+\definecolor{verde}{HTML}{2E7D4F}
+\definecolor{verdeclaro}{HTML}{E3F2E8}
+\definecolor{rojo}{HTML}{B03A2E}
+\definecolor{rojoclaro}{HTML}{FBE6E3}
+\definecolor{gris}{HTML}{5A6672}
+\definecolor{grisclaro}{HTML}{E8EBEE}
+\definecolor{fondocodigo}{HTML}{F5F7F9}
+
+% ------------------------------- cajas -------------------------------------
+\tcbset{
+  guia/.style={
+    enhanced, breakable, boxrule=0.7pt, arc=2pt,
+    left=3mm, right=3mm, top=2mm, bottom=2mm,
+    fonttitle=\bfseries\small, coltitle=white,
+  }
+}
+\newtcolorbox{idea}[1][]{guia, colback=azulclaro, colframe=azul,
+  colbacktitle=azul, title={Idea clave}, #1}
+\newtcolorbox{quimica}[1][]{guia, colback=verdeclaro, colframe=verde,
+  colbacktitle=verde, title={Puente con la química}, #1}
+\newtcolorbox{ojo}[1][]{guia, colback=rojoclaro, colframe=rojo,
+  colbacktitle=rojo, title={Ojo con esto}, #1}
+\newtcolorbox{resumen}[1][]{guia, colback=naranjaclaro, colframe=naranja,
+  colbacktitle=naranja, title={En una frase}, #1}
+
+% ------------------------------- código ------------------------------------
+\lstdefinestyle{cpp}{
+  language=C++,
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{azul}\bfseries,
+  commentstyle=\color{gris}\itshape,
+  stringstyle=\color{verde},
+  numbers=none,
+  frame=single, framerule=0.4pt,
+  rulecolor=\color{grisclaro},
+  backgroundcolor=\color{fondocodigo},
+  breaklines=true, showstringspaces=false,
+  columns=fullflexible, keepspaces=true,
+  xleftmargin=2mm, xrightmargin=2mm,
+  aboveskip=2mm, belowskip=2mm,
+}
+\lstset{style=cpp}
+
+% ------------------------------- estilo ------------------------------------
+\titleformat{\section}{\Large\bfseries\color{azul}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\large\bfseries\color{azulosc}}{\thesubsection}{0.5em}{}
+\titlespacing*{\section}{0pt}{2.4ex}{1.0ex}
+\titlespacing*{\subsection}{0pt}{1.8ex}{0.6ex}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{gris}Guía del simulador de gas}
+\fancyhead[R]{\small\color{gris}\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.45em}
+
+% ------------------------------- título ------------------------------------
+\title{\vspace{-1.6cm}\color{azul}\bfseries
+  Cómo funciona el simulador de gas\\[2mm]
+  \large\color{azulosc}De la química de los gases ideales al autómata paralelo}
+\author{\normalsize Gonzalo Ahumada \and Daniel Muñoz\\[1mm]
+  \small Laboratorio 2 --- High Performance Computing\\
+  \small Universidad de Santiago de Chile}
+\date{\small \today}
+
+\begin{document}
+
+\maketitle
+
+\begin{center}
+\begin{minipage}{0.86\textwidth}
+\begin{tcolorbox}[guia, colback=grisclaro, colframe=gris, colbacktitle=gris,
+                  title={Para quién es esta guía}]
+\small
+Esta guía asume que sabes \textbf{química} y \textbf{gases ideales}
+(\(pV=nRT\), presión, temperatura, colisiones), pero \textbf{no} mecánica
+estadística, ni teoría de autómatas celulares, ni paralelización híbrida.
+Todo se construye desde esas bases, con analogías y figuras.
+El objetivo es que puedas explicar qué hace el programa y por qué, sin
+necesitar las ecuaciones completas.
+\end{tcolorbox}
+\end{minipage}
+\end{center}
+
+\tableofcontents
+\newpage
+
+% ===========================================================================
+\section{Lo que ya sabes: el gas ideal}
+% ===========================================================================
+
+Empecemos por lo que ya manejas, porque el simulador reutiliza
+\textbf{exactamente} estas ideas. No hay física nueva escondida.
+
+\subsection{Presión: una lluvia de golpes}
+
+Un gas es un montón de moléculas moviéndose y chocando contra las paredes.
+Cada choque empuja la pared. La \textbf{presión} es el empuje promedio por
+unidad de área:
+
+\[
+  pV = nRT \qquad\Longleftrightarrow\qquad p = n\,k_B T .
+\]
+
+Más moléculas (mayor \(n\)) o más temperatura (mayor \(T\)) significa más
+golpes por segundo y más fuertes, es decir, más presión.
+
+\subsection{El famoso factor \texorpdfstring{\(1/3\)}{1/3}}
+
+La teoría cinética da una segunda forma de escribir la presión:
+
+\[
+  p = \frac{1}{3}\,\rho_{\text{masa}}\,\langle v^2\rangle ,
+\]
+
+donde \(\rho_{\text{masa}}\) es la masa por unidad de volumen y
+\(\langle v^2\rangle\) la rapidez cuadrática media. El \(1/3\) \textbf{no es
+magia}: las moléculas se mueven en tres dimensiones (x, y, z) y cada eje
+aporta un tercio del empuje total. Es pura geometría.
+
+\subsection{Temperatura: un termómetro de rapidez}
+
+La temperatura mide la energía cinética media:
+
+\[
+  \frac{3}{2}k_B T = \frac{1}{2}m\langle v^2\rangle .
+\]
+
+Si todas las moléculas fueran siempre a la misma rapidez, la temperatura
+\textbf{no podría cambiar}. Guarda esta frase: será la clave para entender por
+qué el simulador es isotérmico.
+
+\subsection{\texorpdfstring{\(\gamma=5/3\)}{gamma = 5/3}: los grados de libertad}
+
+El coeficiente adiabático es
+\[
+  \gamma = \frac{C_p}{C_v} = 1 + \frac{2}{f},
+\]
+donde \(f\) son los grados de libertad activos. Un gas monoatómico (Ne, He,
+Ar) solo tiene los 3 traslacionales, así que
+\[
+  \gamma = 1 + \frac{2}{3} = \frac{5}{3} \approx 1{,}667 .
+\]
+Es la firma de que el gas es monoatómico. No entra en la dinámica del
+autómata; solo identifica la especie.
+
+\begin{quimica}
+Presión \(=\) choques contra la pared. El \(1/3\) es geométrico (tres ejes).
+Temperatura \(=\) rapidez media. \(\gamma=5/3\) \(=\) gas monoatómico.
+Estas cuatro ideas reaparecen una por una en el simulador.
+\end{quimica}
+
+% ===========================================================================
+\section{La apuesta del simulador: cambiar ecuaciones por reglas}
+% ===========================================================================
+
+Resolver las ecuaciones de un fluido (Navier--Stokes) en una computadora es
+caro y delicado: hay que discretizar derivadas, cuidar la estabilidad, etc.
+El simulador toma otro camino, propuesto por Frisch, Hasslacher y Pomeau en
+1986: construir un \textbf{juego de reglas discretas} cuyas \emph{estadísticas}
+obedezcan las mismas leyes macroscópicas.
+
+\begin{idea}
+No se calculan trayectorias de moléculas. Se hace evolucionar un tablero de
+reglas locales; del comportamiento colectivo emerge el gas.
+\end{idea}
+
+Para que sea un juego manejable por una computadora, se discretizan tres cosas:
+
+\begin{enumerate}[leftmargin=1.4em]
+  \item \textbf{El espacio}: en vez de posiciones continuas, una malla cúbica
+        de celdas.
+  \item \textbf{El tiempo}: en vez de tiempo continuo, pasos numerados
+        \(t=0,1,2,\dots\)
+  \item \textbf{Las velocidades}: en vez de cualquier vector, solo 6
+        direcciones fijas.
+\end{enumerate}
+
+Lo que se gana: conservación exacta, costo bajísimo (1 byte por celda) y
+paralelización natural. Lo que se pierde: isotropía perfecta, física térmica y
+coeficientes de transporte cuantitativos. Todo esto se declara como limitación.
+
+% ===========================================================================
+\section{El tablero: la retícula y sus 6 direcciones}
+% ===========================================================================
+
+\subsection{Una celda, seis asientos}
+
+El espacio se divide en celdas cúbicas. En cada celda hay \textbf{6
+direcciones} posibles: \(\pm x\), \(\pm y\), \(\pm z\). Cada dirección puede
+estar \textbf{ocupada o vacía}: eso es un bit (0 o 1). Por eso una celda se
+guarda en \textbf{1 byte} = 6 bits útiles.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[>=Stealth]
+  % celda central
+  \draw[fill=azulclaro,draw=azul,very thick,rounded corners=2pt]
+        (-0.65,-0.65) rectangle (0.65,0.65);
+  \node[font=\scriptsize,align=center] at (0,0) {1 celda\\1 byte};
+  % flechas
+  \draw[->,very thick,naranja] (0.65,0) -- (2.0,0)
+        node[right,font=\scriptsize]{\(+x\)};
+  \draw[->,very thick,naranja] (-0.65,0) -- (-2.0,0)
+        node[left,font=\scriptsize]{\(-x\)};
+  \draw[->,very thick,azul] (0,0.65) -- (0,2.0)
+        node[above,font=\scriptsize]{\(+y\)};
+  \draw[->,very thick,azul] (0,-0.65) -- (0,-2.0)
+        node[below,font=\scriptsize]{\(-y\)};
+  \draw[->,very thick,verde] (0.5,0.5) -- (1.5,1.5)
+        node[above right,font=\scriptsize]{\(+z\)};
+  \draw[->,very thick,verde] (-0.5,-0.5) -- (-1.5,-1.5)
+        node[below left,font=\scriptsize]{\(-z\)};
+\end{tikzpicture}
+
+\vspace{4mm}
+\begin{tikzpicture}[font=\scriptsize]
+  \foreach \i in {0,...,5}
+    \draw[draw=gris,fill=white] (\i,0) rectangle ++(0.9,0.6);
+  % bits encendidos: 0 (+x) y 3 (-y)
+  \fill[azulclaro] (0,0) rectangle ++(0.9,0.6);
+  \draw[draw=gris] (0,0) rectangle ++(0.9,0.6);
+  \fill[azulclaro] (3,0) rectangle ++(0.9,0.6);
+  \draw[draw=gris] (3,0) rectangle ++(0.9,0.6);
+  \node at (0.45,0.3) {\bfseries 1};
+  \node at (1.45,0.3) {0};
+  \node at (2.45,0.3) {0};
+  \node at (3.45,0.3) {\bfseries 1};
+  \node at (4.45,0.3) {0};
+  \node at (5.45,0.3) {0};
+  \foreach \i/\l in {0/{\(+x\)},1/{\(-x\)},2/{\(+y\)},3/{\(-y\)},4/{\(+z\)},5/{\(-z\)}}
+    \node at (\i+0.45,-0.28) {\l};
+  \foreach \i in {0,...,5}
+    \node[gris] at (\i+0.45,0.85) {\i};
+\end{tikzpicture}
+\caption{Una celda y sus 6 direcciones. Abajo, el registro de 6 bits: este
+estado vale \(0b001001=9\) y significa ``una partícula hacia \(+x\) y otra
+hacia \(-y\)''.}
+\label{fig:direcciones}
+\end{figure}
+
+\subsection{Exclusión: un pasajero por asiento}
+
+En cada dirección cabe \textbf{como máximo una partícula} por celda. Es el
+principio de exclusión: no puede haber dos partículas idénticas en el mismo
+estado. Por eso se usan \textbf{bits} y no contadores. Es como un auto con 6
+asientos: los asientos son siempre 6; los pasajeros varían de 0 a 6.
+
+\begin{itemize}[leftmargin=1.4em]
+  \item Bits por celda \(=6\): \textbf{capacidad fija} del retículo.
+  \item Partículas por celda \(=\rho\): \textbf{ocupación}, de 0 a 6, media 3.
+  \item Estados posibles por celda \(=2^6=64\).
+\end{itemize}
+
+\subsection{Una ``partícula'' no es una molécula}
+
+Este es el punto que más confunde. En el mapeo macroscópico, cada partícula
+del autómata representa un \textbf{conglomerado} de moléculas reales. Con
+\(\Delta x=1\) mm y neón a 1 atm, cada partícula son unas
+\(8{,}15\times10^{15}\) moléculas. El autómata no simula moléculas: simula su
+comportamiento colectivo.
+
+\begin{ojo}
+No preguntes ``¿dónde está la molécula número 7?''. Las partículas del
+autómata son \textbf{indistinguibles} y representan paquetes estadísticos.
+Lo que tiene sentido es la \textbf{densidad} (cuántas por celda) y el
+\textbf{momento} (hacia dónde van).
+\end{ojo}
+
+% ===========================================================================
+\section{Un paso de simulación: chocar y avanzar}
+% ===========================================================================
+
+Cada paso tiene dos medias etapas, siempre en el mismo orden:
+
+\begin{enumerate}[leftmargin=1.4em]
+  \item \textbf{Colisión} (\texttt{collide}): en cada celda, las direcciones
+        ocupadas se reemplazan por otras, conservando masa y momento.
+  \item \textbf{Propagación} (\texttt{stream}): cada partícula avanza
+        exactamente una celda en su dirección.
+\end{enumerate}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[>=Stealth,font=\scriptsize]
+  % (a) colisión
+  \draw[draw=gris,fill=white] (0,0) rectangle (1.2,1.2);
+  \draw[->,very thick,azul] (0.6,0.6) -- (1.1,0.6);
+  \draw[->,very thick,azul] (0.6,0.6) -- (0.1,0.6);
+  \node[below] at (0.6,-0.05) {antes};
+  \node[below,azul] at (0.6,-0.5) {masa 2, \(\vec p=0\)};
+
+  \draw[->,thick] (1.45,0.6) -- (2.15,0.6)
+        node[midway,above]{colisión};
+
+  \draw[draw=gris,fill=white] (2.4,0) rectangle (3.6,1.2);
+  \draw[->,very thick,naranja] (3.0,0.6) -- (3.0,1.1);
+  \draw[->,very thick,naranja] (3.0,0.6) -- (3.0,0.1);
+  \node[below] at (3.0,-0.05) {después};
+  \node[below,naranja] at (3.0,-0.5) {masa 2, \(\vec p=0\)};
+\end{tikzpicture}
+
+\vspace{6mm}
+\begin{tikzpicture}[>=Stealth,font=\scriptsize]
+  \foreach \i in {0,1,2}
+    \draw[draw=gris,fill=white] (\i*1.3,1.6) rectangle ++(1.1,1.1);
+  \draw[->,very thick,azul] (0.55,2.15) -- (1.05,2.15);
+  \node[left] at (-0.1,2.15) {\(t\)};
+
+  \foreach \i in {0,1,2}
+    \draw[draw=gris,fill=white] (\i*1.3,0) rectangle ++(1.1,1.1);
+  \draw[->,very thick,azul] (1.85,0.55) -- (2.35,0.55);
+  \node[left] at (-0.1,0.55) {\(t{+}1\)};
+
+  \node[below,font=\scriptsize,align=center] at (1.85,-0.35)
+    {propagación: cada partícula avanza 1 celda en su dirección};
+\end{tikzpicture}
+\caption{Arriba: la colisión cambia direcciones sin cambiar masa ni momento.
+Abajo: la propagación mueve cada partícula una celda.}
+\label{fig:paso}
+\end{figure}
+
+\subsection{Las dos únicas cosas que se conservan}
+
+\begin{itemize}[leftmargin=1.4em]
+  \item \textbf{Masa} \(=\) número de bits encendidos (\(0\) a \(6\)). Es la
+        densidad.
+  \item \textbf{Momento} \(=\) suma vectorial de las direcciones ocupadas.
+\end{itemize}
+
+La tabla de colisión está construida para que cada estado solo pueda pasar a
+otro \textbf{con la misma masa y el mismo momento}. Por eso el esquema conserva
+exactamente ambas cantidades, paso tras paso.
+
+\begin{quimica}
+Es como bolas de billar que chocan: se reparten el movimiento, pero la masa
+total y la cantidad de movimiento total no cambian. Aquí la ``colisión'' es una
+regla local, no un potencial intermolecular.
+\end{quimica}
+
+\subsection{Por qué de aquí sale un fluido}
+
+Conservar masa da la \textbf{ecuación de continuidad} (la densidad no aparece
+ni desaparece). Conservar momento da la \textbf{ecuación de cantidad de
+movimiento}. Juntas, en el límite de muchas celdas, reproducen Navier--Stokes.
+Ese paso técnico se llama \emph{límite hidrodinámico} (Chapman--Enskog); no
+necesitas los detalles, solo la idea: \textbf{las reglas locales producen
+leyes globales}.
+
+\subsection{¿Y la energía?}
+
+No se conserva. La colisión es estocástica y todas las partículas van siempre a
+la misma rapidez. Consecuencia directa: el modelo es \textbf{isotérmico}. Lo
+vemos en la sección siguiente.
+
+% ===========================================================================
+\section{Presión y temperatura dentro del juego}
+% ===========================================================================
+
+\subsection{De dónde sale \texorpdfstring{\(p=\rho/3\)}{p = rho/3}}
+
+Usa la fórmula de la teoría cinética que ya conoces,
+\(p=\tfrac13\rho_{\text{masa}}\langle v^2\rangle\), pero en unidades del
+retículo:
+
+\begin{itemize}[leftmargin=1.4em]
+  \item cada partícula pesa \(m=1\) (unidad de retícula),
+  \item todas van a rapidez \(v=1\) celda/paso, así que \(\langle v^2\rangle=1\),
+  \item \(\rho_{\text{masa}}=\rho\) (partículas por celda).
+\end{itemize}
+
+Entonces
+\[
+  p = \frac{1}{3}\,\rho\cdot 1 = \frac{\rho}{3},
+  \qquad
+  c_s^2 = \frac{\partial p}{\partial \rho} = \frac{1}{3}.
+\]
+
+Ese \(1/3\) es el mismo \(1/3\) geométrico de la química. Y la velocidad del
+sonido en el retículo es \(c_s=1/\sqrt{3}\).
+
+\begin{idea}
+La presión \textbf{no} se impone como velocidad. Se impone como
+\textbf{densidad}: \(p=\rho/3\). Más partículas por celda \(=\) más presión.
+\end{idea}
+
+\subsection{Por qué la temperatura no cambia}
+
+En el retículo, \textbf{todas las partículas van siempre a la misma rapidez}
+(1 celda por paso). No hay partículas rápidas ni lentas: \(\langle v^2\rangle\)
+es constante. Y como \(T\propto\langle v^2\rangle\), la temperatura es
+constante por construcción.
+
+Por eso la expansión \textbf{no se enfría} como una expansión adiabática real.
+Es la limitación que la presentación declara explícitamente. \(\gamma=5/3\) se
+menciona para identificar el gas (monoatómico), no porque el código lo use en
+la dinámica.
+
+% ===========================================================================
+\section{Del tablero al laboratorio: las unidades}
+% ===========================================================================
+
+La simulación es adimensional. Para hablar en metros, segundos y pascales hay
+que elegir tres escalas:
+
+\begin{itemize}[leftmargin=1.4em]
+  \item \(\Delta x\): cuánto mide una celda (por ejemplo, 1 mm),
+  \item \(\Delta t\): cuánto dura un paso,
+  \item \(m\): la masa de una molécula (neón: \(20{,}18\) u).
+\end{itemize}
+
+Con \(T_0=300\) K y \(p_0=1\) atm, y tomando \(\rho=3\) como referencia de
+1 atm, se obtiene:
+
+\begin{align*}
+  n_0 &= \frac{p_0}{k_B T_0}
+       &&\text{(moléculas por m}^3\text{)}\\
+  c_{s,\text{iso}} &= \sqrt{\frac{k_B T_0}{m}}
+       &&\text{(velocidad del sonido isotérmica)}\\
+  \Delta t &= \frac{1}{\sqrt{3}}\,\frac{\Delta x}{c_{s,\text{iso}}}
+       &&\text{(duración de un paso)}\\
+  v_{\text{lat}} &= \frac{\Delta x}{\Delta t} = \sqrt{3}\,c_{s,\text{iso}}
+       &&\text{(rapidez de cada partícula)}
+\end{align*}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[>=Stealth,font=\small]
+  \node[draw=azul,fill=azulclaro,rounded corners,align=center,
+        minimum width=4.8cm,minimum height=2.1cm] (lat) at (0,0)
+    {\textbf{Retícula}\\[1mm]
+     \(\rho=3\) partículas/celda\\
+     \(v=1\) celda/paso\\
+     \(p=\rho/3\)};
+  \node[draw=naranja,fill=naranjaclaro,rounded corners,align=center,
+        minimum width=4.8cm,minimum height=2.1cm] (si) at (9,0)
+    {\textbf{SI}\\[1mm]
+     \(p=1\) atm\\
+     \(v_{\text{lat}}=609\) m/s\\
+     \(\Delta t=1{,}64\ \mu\)s};
+  \draw[->,very thick] (lat.east) -- node[above]{\(\times\,m\)}
+        node[below]{\(\times\,\Delta x,\ \Delta t\)} (si.west);
+\end{tikzpicture}
+\caption{El puente entre el tablero y el laboratorio. La dinámica es idéntica;
+solo cambia la interpretación de las escalas.}
+\label{fig:unidades}
+\end{figure}
+
+\subsection{Los dos mapeos}
+
+\begin{description}[style=nextline,leftmargin=0pt,labelindent=0pt,
+                    labelsep=0.5em,labelwidth=0pt]
+  \item[Macroscópico (\(\Delta x=1\) mm).] Cada partícula del autómata
+        representa \(\sim8{,}15\times10^{15}\) moléculas. El dominio de
+        \(N=256\) celdas mide \(0{,}256\) m. Es el mapeo usado en los
+        experimentos.
+  \item[Atómico (1 partícula \(=\) 1 molécula).] Se despeja
+        \(\Delta x=(3k_BT_0/p_0)^{1/3}\approx4{,}97\) nm. El dominio mide
+        \(\sim1{,}27\ \mu\)m. La dinámica es la misma; solo cambian las escalas.
+\end{description}
+
+\subsection{Ejemplo de salida real}
+
+\begin{lstlisting}
+gas=neon m=3.35092e-26 kg gamma=1.66667
+T0=300 K p0=101325 Pa dx=0.001 m
+cs_iso=351.577 m/s cs_ad=453.884 m/s dt=1.64217e-06 s v_lat=608.949 m/s
+rho_mass=0.81974 kg/m3 molecules_per_particle=8.15438e+15
+domain=0.256 m mass_total=0.000112677 kg
+\end{lstlisting}
+
+Lee la última línea así: el cubo mide 0,256 m de lado y la masa total del gas
+es 0,113 g de neón. Nada de eso afecta la dinámica; solo traduce.
+
+% ===========================================================================
+\section{El experimento: la cámara 10:1}
+% ===========================================================================
+
+Para tener un gradiente de presión medible se usa una ``cámara'': la mitad
+izquierda a alta presión, la derecha a baja, separadas por una membrana
+imaginaria que se quita en \(t=0\).
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[>=Stealth,font=\scriptsize]
+  % croquis
+  \draw[draw=gris,fill=naranjaclaro] (0,0) rectangle (6,0.9);
+  \draw[dashed,very thick,rojo] (1.5,0) -- (1.5,0.9);
+  \node at (0.75,0.45) {\(\rho_H\)};
+  \node at (3.75,0.45) {\(\rho_L\)};
+  \node[below] at (1.5,-0.12) {\(x_i=0{,}25N\)};
+  \node[above,azul] at (0.75,0.95) {alta \(p\)};
+  \node[above,azul] at (3.75,0.95) {baja \(p\)};
+  \draw[->] (0,-0.5) -- (6,-0.5) node[right]{\(x\)};
+\end{tikzpicture}
+
+\vspace{6mm}
+\begin{tikzpicture}[>=Stealth,font=\scriptsize]
+  \draw[->] (0,0) -- (7,0) node[right]{\(x\)};
+  \draw[->] (0,0) -- (0,2.6) node[above]{\(\rho\)};
+  \draw[very thick,azul] (0,2.2) -- (1.6,2.2) -- (2.6,0.55) -- (6.8,0.55);
+  \draw[dashed,gris] (2.1,0) -- (2.1,1.375);
+  \node[left] at (0,2.2) {\(\rho_H=3\)};
+  \node[left] at (0,0.55) {\(\rho_L=0{,}3\)};
+  \node[below] at (2.1,0) {\(x_i\)};
+  \draw[decorate,decoration={brace,amplitude=4pt}]
+        (1.6,2.45) -- (2.6,2.45) node[midway,above]{rampa \(w\)};
+\end{tikzpicture}
+\caption{La cámara 10:1. Arriba, el croquis; abajo, el perfil inicial de
+densidad con la rampa de ancho \(w=8\) celdas centrada en \(x_i=0{,}25N\).}
+\label{fig:camara}
+\end{figure}
+
+\subsection{Por qué \texorpdfstring{\(x_i=0{,}25N\)}{xi = 0,25N}}
+
+Con \(N=256\), la interfaz queda a \(64\) celdas (\(64\) mm). Deja \(\tfrac34\)
+del dominio como región de baja presión: espacio suficiente para que la onda de
+expansión viaje y se desarrolle antes de dar la vuelta por el borde periódico.
+Es una elección de diseño, no una constante física; se cambia con
+\texttt{IFACE\_FRAC}.
+
+\subsection{Qué debería pasar}
+
+Al quitar la membrana, el gas de la izquierda empuja hacia la derecha. Se ve
+una \textbf{rarefacción} que viaja hacia la izquierda y una
+\textbf{compresión} que viaja hacia la derecha. Es exactamente el mismo
+fenómeno que una onda de presión en el aire, pero en versión discreta.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{evolution_chamber.png}
+\caption{Métricas globales de la cámara 10:1. Arriba izquierda: densidad
+máxima. Abajo izquierda: ancho RMS. Derecha: centro de masa y fracción de masa
+que cruzó la interfaz. Las oscilaciones son la onda de presión rebotando en los
+bordes periódicos.}
+\label{fig:evolution}
+\end{figure}
+
+% ===========================================================================
+\section{Paralelización: repartir el trabajo}
+% ===========================================================================
+
+\subsection{La analogía de la pared}
+
+Imagina pintar una pared muy larga entre \(P\) personas. Cada una toma una
+franja. El problema: al pintar el borde de su franja, necesitan saber qué
+pintó el vecino justo al otro lado. Solución: cada uno deja una \textbf{tira
+de 1 cm de solape} (el \emph{halo}), y al final de cada ronda se pasan la
+información del borde. Eso es todo el paralelismo.
+
+\subsection{Repartir el cubo}
+
+El dominio cúbico se corta en \textbf{capas en \(x\)}, una por proceso. Cada
+proceso calcula su capa y solo comparte las dos caras que tocan a sus vecinos.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{decomposition.png}
+\caption{Descomposición del dominio entre \(P=4\) procesos. Solo se comunican
+las caras naranjas (los halos). El borde es periódico: el proceso 3 se comunica
+con el 0.}
+\label{fig:decomp}
+\end{figure}
+
+\subsection{El halo: una copia de la frontera}
+
+Cada proceso guarda una copia de la última capa del vecino. Al terminar la
+colisión, intercambia esa capa y recién entonces propaga.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{halo_exchange.png}
+\caption{Intercambio de halos entre dos procesos. No se envía el volumen:
+solo una cara de \((N+2)\times(N+2)\) bytes por vecino.}
+\label{fig:halo}
+\end{figure}
+
+\subsection{El superpaso BSP}
+
+BSP organiza el tiempo en \textbf{superpasos}: calcular, intercambiar,
+sincronizar, repetir. La barrera (\texttt{bsp\_sync}) garantiza que nadie
+empieza el paso siguiente con datos viejos.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[>=Stealth,font=\scriptsize,scale=1.05]
+  \foreach \k in {0,1,2} {
+    \draw[fill=azulclaro,draw=azul] (\k*3.4,0) rectangle ++(1.8,0.9);
+    \node at (\k*3.4+0.9,0.45) {cálculo};
+    \draw[fill=naranjaclaro,draw=naranja] (\k*3.4+1.8,0) rectangle ++(0.9,0.9);
+    \node at (\k*3.4+2.25,0.45) {halos};
+    \draw[fill=grisclaro,draw=gris] (\k*3.4+2.7,0) rectangle ++(0.6,0.9);
+    \node[rotate=90,font=\tiny] at (\k*3.4+3.0,0.45) {sync};
+  }
+  \draw[decorate,decoration={brace,amplitude=5pt}]
+        (0,-0.15) -- (3.3,-0.15) node[midway,below=5pt]{un superpaso};
+  \draw[->] (0,-1.0) -- (10.3,-1.0) node[right]{tiempo};
+\end{tikzpicture}
+\caption{Un superpaso BSP: cálculo local, intercambio de halos y barrera.}
+\label{fig:bsp}
+\end{figure}
+
+\subsection{Procesos e hilos: el modelo híbrido}
+
+Hay dos niveles de paralelismo:
+
+\begin{itemize}[leftmargin=1.4em]
+  \item \textbf{Entre procesos} (BSP/MPI): cada proceso tiene una capa
+        distinta del cubo. Se comunican por red o memoria.
+  \item \textbf{Dentro de cada proceso} (OpenMP): los bucles sobre las celdas
+        se reparten entre hilos que comparten memoria.
+\end{itemize}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\textwidth]{hybrid_4x8.png}
+\caption{Paralelismo híbrido: \(P=4\) procesos, cada uno con \(T=8\) hilos.
+OpenMP reparte el interior; el hilo maestro hace el intercambio de halos.}
+\label{fig:hibrido}
+\end{figure}
+
+\subsection{El resultado no depende del número de procesos}
+
+El estado inicial se sortea con un \emph{hash} de las coordenadas globales, no
+con un generador secuencial. Por eso, correr con 1, 4 o 16 procesos da
+exactamente el mismo estado inicial. Es una propiedad muy valiosa: permite
+comparar tiempos sin que cambie la física.
+
+\subsection{¿Se acelera?}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{scaling.png}
+\caption{Tiempos y \emph{speedup} para \(N=512\), 200 pasos. Izquierda: tiempo
+del bucle. Derecha: speedup contra la línea ideal.}
+\label{fig:scaling}
+\end{figure}
+
+El mejor tiempo lo logra OpenMP puro con \(1\times8\) (\(\sim5{,}35\times\)
+sobre 8 núcleos físicos). El híbrido \(2\times4\) alcanza \(\sim5{,}26\times\),
+prácticamente igual, y supera al MPI puro \(8\times1\) (\(\sim4{,}57\times\)).
+No se llega a \(16\times\) porque el ancho de banda de memoria se satura y los
+\emph{hyperthreads} no duplican núcleos reales; además, con \(N=256\) la barrera
+BSP pesaba demasiado y por eso el experimento principal usa \(N=512\).
+
+% ===========================================================================
+\section{Glosario y mapa del código}
+% ===========================================================================
+
+\subsection{De la química al simulador}
+
+\begin{center}
+\small
+\begin{tabular}{@{}p{0.34\textwidth}p{0.58\textwidth}@{}}
+\toprule
+\textbf{Lo que ya sabes} & \textbf{En el simulador}\\
+\midrule
+Molécula & Partícula de retícula (puede representar \(10^{15}\) moléculas)\\
+Posición & Celda de la malla (entero)\\
+Velocidad & Una de 6 direcciones, rapidez siempre 1\\
+Presión & Densidad de ocupación: \(p=\rho/3\)\\
+Temperatura & Fija: todas van a la misma rapidez\\
+Choque & Regla de colisión que conserva masa y momento\\
+Camino libre medio & \(\sim1\) celda (se colisiona en cada paso)\\
+\(\gamma=5/3\) & Etiqueta de gas monoatómico; no entra en la dinámica\\
+Gas ideal & Modelo sin fuerzas de largo alcance\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Dónde está cada cosa en \texttt{src/gas.cpp}}
+
+\begin{center}
+\small
+\begin{tabular}{@{}llp{0.42\textwidth}@{}}
+\toprule
+\textbf{Línea} & \textbf{Función} & \textbf{Qué hace}\\
+\midrule
+141 & \texttt{NDIR}, \texttt{NSTATE} & Define las 6 direcciones y los 64 estados\\
+181 & \texttt{build\_collision\_table} & Tabla que conserva masa y momento\\
+213 & \texttt{target\_density} & Perfil \(\rho(x)\): esfera o cámara\\
+238 & \texttt{sample\_state} & Sortea direcciones con \(p=\rho/6\)\\
+301 & \texttt{init\_state} & Llena la malla inicial\\
+316 & \texttt{collide} & Colisión local (estocástica)\\
+336 & \texttt{fill\_yz\_ghosts} & Halos periódicos en \(y,z\)\\
+360 & \texttt{exchange\_x} & Halos entre procesos en \(x\) (BSP)\\
+387 & \texttt{stream} & Propagación: avanza 1 celda\\
+425 & \texttt{local\_stats} & Masa y momento (invariantes)\\
+631 & \texttt{print\_physical\_mapping} & Mapeo retícula \(\to\) SI\\
+837 & \texttt{bsp\_main} & Bucle principal y superpasos\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Preguntas típicas de defensa}
+
+\begin{description}[style=nextline,leftmargin=0pt,labelindent=0pt,
+                    labelsep=0.5em,labelwidth=0pt,itemsep=2pt]
+  \item[¿Dónde está la temperatura en el código?] No está: el modelo es
+        isotérmico. La temperatura entra solo al convertir unidades
+        (\(T_0=300\) K).
+  \item[¿Para qué \(\gamma=5/3\)?] Para identificar el gas como monoatómico y
+        reportar \(c_{s,\text{ad}}\) como referencia. No se usa en la dinámica.
+  \item[¿Cómo se fija la velocidad inicial?] No se fija: es siempre 1
+        celda/paso. Lo que se sortea es la \emph{dirección}.
+  \item[¿Por qué \(p=\rho/3\)?] Porque \(p=\tfrac13\rho\langle v^2\rangle\) y
+        \(\langle v^2\rangle=1\) en el retículo.
+  \item[¿Se conserva la energía?] No. Se conservan masa y momento; de ahí sale
+        el comportamiento de fluido.
+  \item[¿El resultado depende del número de procesos?] No, gracias al
+        \emph{hash} de coordenadas globales.
+  \item[¿Qué se pierde?] Isotropía perfecta (anisotropía cúbica), enfriamiento
+        adiabático y coeficientes de transporte cuantitativos.
+\end{description}
+
+% ===========================================================================
+\newpage
+\section{Referencias para profundizar}
+% ===========================================================================
+
+\begin{itemize}[leftmargin=1.4em]
+  \item Frisch, U., Hasslacher, B. y Pomeau, Y., \emph{Lattice-Gas Automata
+        for the Navier--Stokes Equation}, Phys. Rev. Lett. 56, 1505 (1986).
+  \item Wolfram, S., \emph{Cellular Automaton Fluids 1: Basic Theory},
+        J. Stat. Phys. 45, 471 (1986).
+  \item Succi, S., \emph{The Lattice Boltzmann Equation for Fluid Dynamics and
+        Beyond}, Oxford University Press.
+  \item Documentación del curso en \texttt{ejemplos/} y el informe del
+        proyecto.
+\end{itemize}
+
+\vfill
+\begin{center}
+\small\color{gris}
+Guía generada a partir del código y los documentos del proyecto.\\
+Las figuras de descomposición, halos, híbrido, evolución y escalamiento
+provienen de \texttt{docs/figs/}.
+\end{center}
+
+\end{document}
