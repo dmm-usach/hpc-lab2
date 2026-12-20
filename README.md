@@ -1,321 +1,192 @@
-# hpc-lab2 — Expansión de un gas 3D con autómata celular híbrido (BSPlib + OpenMP)
+# Expansión de un gas 3D con autómata celular híbrido (BSPlib + OpenMP)
 
 **Autores:** Gonzalo Ahumada y Daniel Muñoz.
+Laboratorio 2 — High Performance Computing, Universidad de Santiago de Chile.
 
-Simulación de un gas que se expande desde una esfera densa o desde una cámara
-de dos presiones en una malla cúbica, usando un **autómata celular de gas
-reticular (LGA)** en 3D y paralelismo híbrido:
+Simulación de un gas que se expande en una malla cúbica, con un **autómata celular
+de gas reticular (LGA)** en 3D y paralelismo híbrido:
 
-- **Procesos:** BSPlib (BSPonMPI) con descomposición de dominio 1D y
-  superpasos BSP (`bsp_push_reg` + `bsp_put` + `bsp_sync`).
-- **Hilos:** OpenMP sobre el interior de cada subdominio.
-- **Salida:** archivos `.vti` para ParaView con la densidad por celda.
-- **Esquemas:** descomposición, halos y qué se comunica en
-  `docs/figs/decomposition.png`, `halo_exchange.png`,
-  `communication_volume.png` y `hybrid_threads.png`.
+- **Procesos:** BSPlib (BSPonMPI), con el cubo dividido en bloques de capas.
+- **Hilos:** OpenMP dentro de cada bloque.
+- **Salida:** archivos `.vti` con la densidad por celda, para ParaView.
 
-Documentos:
+El modelo, la validación y el análisis de resultados están en el informe.
 
-- [`docs/informe.pdf`](docs/informe.pdf) — informe con modelo, validación y
-  resultados.
-- [`docs/presentacion_clase.pdf`](docs/presentacion_clase.pdf) — **presentación
-  final para la clase**: sistema, reglas del autómata, paralelización híbrida,
-  validación, resultados medidos (`N=512`) y conclusiones. **Es la versión que
-  se presenta.**
-- [`docs/presentacion.pdf`](docs/presentacion.pdf) — presentación completa de la
-  propuesta (29 páginas: además incluye validación, experimentos, riesgos y
-  alternativas). Queda como referencia.
+## Contenido
 
-> **Importante: las dos presentaciones son archivos independientes.** Las
-> slides de `presentacion_clase.tex` se copiaron desde `presentacion.tex`; no
-> están enlazadas. Un cambio en uno **no** aparece en el otro. Acuerdo: los
-> cambios para la clase se hacen **solo en `presentacion_clase.tex`**.
-- [`docs/JUSTIFICACION_GAS_IDEAL.md`](docs/JUSTIFICACION_GAS_IDEAL.md) —
-  justificación del gas ideal y mapeo a neón/helio.
-- [`AI_HANDOFF.md`](AI_HANDOFF.md) — contexto completo para revisión por otra
-  IA.
+```
+├── src/gas.cpp          # simulador: autómata, BSP + OpenMP y salida VTK
+├── tests/hello.cpp      # prueba de procesos e hilos
+├── tests/halo.cpp       # prueba del intercambio de bordes
+├── scripts/             # compilar, ejecutar, medir y generar figuras
+├── docker/Dockerfile    # entorno: Ubuntu + OpenMPI + BSPonMPI
+├── docs/mediciones/     # tiempos medidos (CSV)
+└── CMakeLists.txt
+```
 
-## Modelo
+## Cómo ejecutarlo
 
-- Malla `N × N × N`. Cada celda guarda una máscara de 6 bits: una partícula
-  por dirección (±x, ±y, ±z), con exclusión (máx. 1 por dirección).
-- **Colisión:** tabla precomputada que mapea cada estado a otro con la misma
-  masa y el mismo momento. Hay 8 tablas y se elige una por celda con un hash,
-  para romper simetrías sin romper los invariantes.
-- **Streaming:** cada partícula se mueve a la celda vecina en su dirección.
-- **Condición inicial:** dos geometrías:
-  - `sphere` (default): esfera central densa; vacío afuera.
-  - `chamber`: cámara de alta presión (`x < N/4`) contra una de baja presión,
-    con razón de presiones configurable y gradiente suavizable (`RAMP`).
-- **Bordes:** periódicos en x (anillo entre procesos) y en y/z (copia local).
-- **Invariantes:** masa y momento total se conservan exactamente.
+### Con Docker (recomendado)
 
-## Gas y unidades físicas
-
-La dinámica del LGA no depende de la especie: es un gas reticular idealizado.
-Para reportar magnitudes físicas se elige un gas concreto y se mapean las
-unidades lattice a SI. El caso base es **neón** (monoatómico, `γ = 5/3`,
-`c_s ≈ 352 m/s` isotérmica a 300 K); también se soporta **helio**.
-
-Variables de entorno (el programa imprime el mapeo al inicio):
-
-| Variable | Default | Significado |
-|---|---|---|
-| `GAS` | `neon` | `neon` o `helium` |
-| `DX_MM` | `1` | tamaño de celda en mm; `0` = 1 partícula lattice = 1 molécula |
-| `T0_K` | `300` | temperatura de referencia |
-| `P0_ATM` | `1` | presión de referencia |
-| `GEOM` | `sphere` | `sphere` o `chamber` |
-| `RHO_H` | `3.0` | densidad alta (partículas/celda) |
-| `RHO_L` | `0` (`0.3` en chamber) | densidad baja/fondo |
-| `P_RATIO` | — | si se define, `RHO_L = RHO_H / P_RATIO` |
-| `IFACE_FRAC` | `0.25` | posición de la interfaz (fracción de `N`) |
-| `RAMP` | `0` | ancho del gradiente en celdas (0 = escalón) |
-| `PROFILE_CSV` | — | si se define, escribe el perfil $\rho(x,t)$ y métricas por paso |
-| `PROFILE_EVERY` | `1` | cada cuántos pasos muestrear el perfil |
-
-Ejemplo con neón, celdas de 1 mm:
+BSPonMPI no está en los repositorios de paquetes; el `Dockerfile` lo descarga y lo
+compila. Desde esta carpeta:
 
 ```bash
-GAS=neon DX_MM=1 OMP_NUM_THREADS=4 mpirun -np 4 --bind-to none \
-    ./build/gas 256 1000 4 -1
-```
-
-Salida típica:
-
-```
-gas=neon m=3.35092e-26 kg gamma=1.66667
-T0=300 K p0=101325 Pa dx=0.001 m
-cs_iso=351.577 m/s cs_ad=453.884 m/s dt=1.64217e-06 s v_lat=608.949 m/s
-rho_mass=0.81974 kg/m3 molecules_per_particle=8.15438e+15
-domain=0.256 m mass_total=0.000112677 kg
-```
-
-La justificación completa (gas ideal, gas noble, corrección del virial,
-mapeos macroscópico/atómico y conversión del VTK) está en
-[`docs/JUSTIFICACION_GAS_IDEAL.md`](docs/JUSTIFICACION_GAS_IDEAL.md).
-
-## Paralelización
-
-```
-rank 0        rank 1        rank 2        rank 3
-[ nx capas ] [ nx capas ] [ nx capas ] [ nx capas ]
-     ↕ halo        ↕ halo        ↕ halo
-        bsp_put + bsp_sync  (superpaso BSP)
-
-Dentro de cada rank:
-  #pragma omp parallel for collapse(3)   // collide y stream
-```
-
-- `N` no necesita ser divisible por `P`: se reparte `N/P` y el resto.
-- El halo se intercambia con dos `bsp_put` por paso (una cara a cada vecino) y
-  se materializa en `bsp_sync`.
-- Los halos en y/z son periódicos y se copian localmente, sin comunicación.
-
-## Requisitos
-
-- C++17, OpenMP, MPI (OpenMPI o MPICH) y **BSPonMPI**.
-- BSPonMPI no está en los repositorios: hay que compilarlo. El
-  [`docker/Dockerfile`](docker/Dockerfile) lo hace solo.
-- Con OpenMPI 4.x es obligatorio compilar con `-DOMPI_SKIP_MPICXX` (el
-  `CMakeLists.txt` ya lo define).
-
-### Opción A: Docker (recomendado)
-
-```bash
+# 1. Crear el entorno (una vez)
 docker build -t hpc-lab2:latest -f docker/Dockerfile .
 
-# compilar y correr 4 procesos × 4 hilos
-./scripts/docker_shell.sh bash -lc './scripts/build.sh && ./scripts/run.sh 4 4 256 500'
+# 2. Compilar
+./scripts/docker_shell.sh bash -lc './scripts/build.sh'
+
+# 3. Ejecutar 4 procesos × 8 hilos, con N=256 y 200 pasos
+./scripts/docker_shell.sh bash -lc './scripts/run.sh 4 8 256 200'
 ```
 
-### Opción B: máquina con MPI + BSPonMPI instalados
+El orden de `run.sh` es: procesos, hilos, N, pasos.
+
+### Sin Docker
+
+Requiere C++17, CMake 3.20, OpenMP, MPI y BSPonMPI instalados.
 
 ```bash
-# Ajustar BSPONMPI_LIBRARY / BSPONMPI_INCLUDE_DIR si no están en /usr/local
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j
-
-OMP_NUM_THREADS=4 mpirun -np 4 --bind-to none \
-    ./build/gas 256 1000 4 0 gas
+OMP_NUM_THREADS=8 mpirun -np 4 --bind-to none ./build/gas 256 200 8 0 gas
 ```
 
-`--bind-to none` es importante: si OpenMPI ata cada rank a un núcleo, los
-hilos de OpenMP se pelean por él.
+Si BSPonMPI no está en `/usr/local`, se indica con `-DBSPONMPI_LIBRARY` y
+`-DBSPONMPI_INCLUDE_DIR`. `--bind-to none` evita que MPI ate cada proceso a un solo
+núcleo, lo que dejaría a sus hilos compitiendo por él.
 
-## Uso
-
-```
-./gas [N] [pasos] [hilos] [cada_cuanto_vtk] [prefijo]
-
-  N            lado de la malla (default 256)
-  pasos        pasos de simulación (default 1000)
-  hilos        hilos OpenMP por proceso (default 1)
-  cada_cuanto  0 = VTK solo al inicio y al final; >0 = cada n pasos;
-               <0 = sin VTK (default 0)
-  prefijo      prefijo de los .vti (default gas)
-```
-
-Ejemplo con frames cada 100 pasos:
+### Pruebas
 
 ```bash
-OMP_NUM_THREADS=4 mpirun -np 4 --bind-to none ./build/gas 256 1000 4 100 gas
+./scripts/docker_shell.sh bash -lc 'mpirun -np 4 --bind-to none ./build/hello 8'
+./scripts/docker_shell.sh bash -lc 'mpirun -np 4 --bind-to none ./build/halo_test 8'
 ```
 
-Cámara de dos presiones (10:1) con gradiente suave de 8 celdas:
+La primera debe mostrar 8 hilos en cada uno de los 4 procesos. La segunda,
+`errores=0` en todos.
+
+## Uso del programa
+
+```
+./build/gas [N] [pasos] [hilos] [cada_cuanto_vtk] [prefijo]
+
+  N                celdas por lado (256)
+  pasos            pasos de simulación (1000)
+  hilos            hilos OpenMP por proceso (1)
+  cada_cuanto_vtk  0 = solo al inicio y al final; n = cada n pasos; -1 = sin VTK (0)
+  prefijo          nombre de los archivos .vti (gas)
+```
+
+El número de procesos lo fija `mpirun -np`. Los demás parámetros son variables de
+entorno:
+
+| Variable | Valor por defecto | Significado |
+|---|---|---|
+| `GEOM` | `sphere` | `sphere` (esfera densa) o `chamber` (cámara de dos presiones) |
+| `RHO_H` | `3.0` | densidad alta, en partículas por celda |
+| `RHO_L` | `0` (`0.3` en `chamber`) | densidad baja |
+| `P_RATIO` | — | razón de presiones; define `RHO_L = RHO_H / P_RATIO` |
+| `IFACE_FRAC` | `0.25` | posición de la interfaz, como fracción de `N` |
+| `RAMP` | `0` | ancho del gradiente inicial, en celdas |
+| `GAS` | `neon` | `neon` o `helium`, para convertir a unidades físicas |
+| `DX_MM` | `1` | tamaño de celda en mm; `0` = una partícula por molécula |
+| `T0_K`, `P0_ATM` | `300`, `1` | temperatura y presión de referencia |
+| `PROFILE_CSV` | — | archivo donde guardar el perfil de densidad por paso |
+| `PROFILE_EVERY` | `1` | cada cuántos pasos guardar el perfil |
+
+Ejemplo, cámara de dos presiones 10:1 con un archivo cada 50 pasos (dentro del
+contenedor):
 
 ```bash
 GEOM=chamber P_RATIO=10 RAMP=8 OMP_NUM_THREADS=4 \
-  mpirun -np 4 --bind-to none ./build/gas 256 1000 4 100 chamber
+  mpirun -np 4 --bind-to none ./build/gas 128 150 4 50 chamber
 ```
 
-## Salida
-
-- `gas_00000.vti`, `gas_00100.vti`, … : densidad (0..6) en formato VTK
-  ImageData, abribles en ParaView.
-- Resumen por stdout (solo rank 0):
+Al terminar, el programa imprime la masa y el momento iniciales y finales, que deben
+ser idénticos, y los tiempos:
 
 ```
-N=256 P=4 T=4 steps=1000 geom=sphere
 mass0=412365 momentum0=(-273,82,-506)
 mass1=412365 (delta=0)
 momentum1=(-273,82,-506)
 time_loop=... s compute_max=... s comm_max=... s
 ```
 
-## Evolución temporal
+## Modelo, en breve
 
-El diagnóstico `PROFILE_CSV` vuelca el perfil $\rho(x,t)$ y métricas globales
-por paso. Ejemplo para la cámara:
+- Cada celda guarda 6 bits: una partícula por dirección (±x, ±y, ±z), máximo una por
+  dirección.
+- **Colisión:** una tabla cambia el estado de la celda por otro con la misma masa y
+  el mismo momento.
+- **Streaming:** cada partícula avanza a la celda vecina en su dirección.
+- **Bordes:** periódicos en las tres direcciones.
+
+En cada paso, los procesos calculan las colisiones, envían sus dos capas
+fronterizas con `bsp_put`, se sincronizan con `bsp_sync` y mueven las partículas. Si
+`N` no es divisible por el número de procesos, el resto se reparte entre los
+primeros.
+
+## Resultados
+
+Laptop AMD Ryzen 7 PRO 4750U (8 núcleos físicos, 16 hilos lógicos), Docker, `N=512`,
+200 pasos, sin VTK:
+
+| Procesos × hilos | Tiempo (s) | Speedup | Corridas |
+|---|---:|---:|---|
+| 1×1 (serial) | 173.99 | 1.00 | 1 |
+| 1×8 (solo OpenMP) | 32.79 | 5.31 | mediana de 5 |
+| 2×4 (mejor híbrido) | 34.03 | 5.11 | mediana de 5 |
+| 8×1 (solo BSP) | 38.10 | 4.57 | 1 |
+| 4×8 (configuración solicitada) | 38.96 | 4.47 | mediana de 5 |
+
+- Con 8 hilos en total, el híbrido 2×4 rinde de forma similar a solo OpenMP.
+- 4×8 ejecuta correctamente, pero sus 32 hilos comparten 8 núcleos y no supera a 1×8.
+  También se ejecutó con `N=1024`, en 285 s.
+- Masa y momento se conservan exactamente, y la salida con 1 y con 4 procesos es
+  idéntica byte a byte.
+
+Las 13 combinaciones están en el informe y los datos en `docs/mediciones/`. Para
+repetir las mediciones:
 
 ```bash
-GEOM=chamber P_RATIO=10 RAMP=8 \
-PROFILE_CSV=data/figs/chamber_profile.csv PROFILE_EVERY=1 \
-OMP_NUM_THREADS=4 mpirun -np 4 --bind-to none ./build/gas 128 150 4 -1
-
-python3 scripts/plot_evolution.py
+./scripts/docker_shell.sh bash -lc \
+  'N=512 STEPS=200 CONFIGS="1x1 1x8 2x4 8x1 4x8" ./scripts/scaling.sh'
 ```
 
-Genera `docs/figs/spacetime_chamber.png` (diagrama espacio-temporal),
-`docs/figs/evolution_chamber.png` (métricas) y el GIF
-`docs/figs/evolution_chamber.gif`. El muestreo agrega un `bsp_sync` por paso:
-usarlo para diagnóstico, no para medir rendimiento.
+El resultado queda en `results/`.
 
-## Esquemas de comunicación y paralelización
+## Figuras
+
+Se generan fuera del contenedor, con Python 3, NumPy y Matplotlib. Los esquemas de
+paralelización no necesitan datos:
 
 ```bash
 python3 scripts/make_comm_figures.py
 ```
 
-Genera:
-
-- `docs/figs/decomposition.png`: reparto 1D entre procesos y halos.
-- `docs/figs/decomposition_uneven.png`: caso $N$ no divisible por $P$.
-- `docs/figs/communication_volume.png`: qué se comunica por paso (2D).
-- `docs/figs/communication_volume_3d.png`: vista 3D del subdominio local.
-- `docs/figs/halo_exchange.png`: detalle de `bsp_put`/`bsp_sync`.
-- `docs/figs/hybrid_threads.png`: procesos × hilos OpenMP.
-
-## Validación
-
-- Masa y momento conservados exactamente en `P = 1, 2, 3, 4`, con `N`
-  divisible y no divisible por `P`, en ambas geometrías.
-- La suma de la densidad del `.vti` coincide con la masa global.
-- `P=1` vs `P=4` produce archivos `.vti` **idénticos byte a byte** (esfera y
-  cámara), lo que confirma que los halos y la descomposición no alteran la
-  física.
-- Cámara: `p_H = 1 atm`, `p_L = 0.1 atm` (razón 10:1); la densidad inicial
-  muestra los dos niveles. Como el borde en x es periódico, el gas se expande
-  por ambos lados y las dos ondas chocan (en `x≈80` con `N=128`).
-- Test de halos: `tests/halo.cpp` (0 errores).
-- Test híbrido: `tests/hello.cpp` (4 procesos × 4 hilos).
-
-## Rendimiento medido (referencia)
-
-Laptop AMD Ryzen 7 PRO 4750U (8 núcleos / 16 hilos), `N=512`, 200 pasos,
-sin VTK, dentro de Docker:
-
-| P | T | hilos totales | tiempo (s) | speedup vs 1×1 |
-|---|---|---:|---:|---:|
-| 1 | 1 | 1 | 173.99 | 1.00 |
-| 1 | 2 | 2 | 93.45 | 1.86 |
-| 1 | 4 | 4 | 51.94 | 3.35 |
-| 1 | 8 | 8 | 32.51 | **5.35** |
-| 1 | 16 | 16 | 33.56 | 5.18 |
-| 2 | 2 | 4 | 57.53 | 3.02 |
-| 2 | 4 | 8 | 33.09 | 5.26 |
-| 2 | 8 | 16 | 38.02 | 4.58 |
-| 4 | 2 | 8 | 38.76 | 4.49 |
-| 4 | 4 | 16 | 35.17 | 4.95 |
-| 8 | 1 | 8 | 38.10 | 4.57 |
-| 8 | 2 | 16 | 40.42 | 4.30 |
-
-Lectura:
-
-- La tabla se midió una vez por combinación. `1×8`, `2×4` y `4×8` se repitieron
-  5 veces (medianas: 32.79, 34.03 y 38.96 s).
-- Con 8 hilos en total, el híbrido `2×4` (mediana 5.11×) rinde de forma similar a
-  solo OpenMP `1×8` (5.31×): 3.8% más lento, con rangos que se superponen.
-- Con 16 y 32 hilos no mejora: la máquina tiene 8 núcleos físicos.
-- La comunicación es ~2% del loop en `2×4` y ~12.6% en `4×2`. No es por
-  volumen (`4×4` envía lo mismo por proceso y marca ~3.7%): en `4×2`, unos 3.5 de
-  los 4.9 s son espera al proceso más lento.
-- `2P/N` compara bytes enviados con celdas calculadas; no predice estos tiempos.
-- Un `N` mayor no favorece siempre al híbrido: de `N=256` a `N=512`, `2×4` y
-  `4×2` mejoran (3.32→5.26× y 3.15→4.49×), pero `4×4` y `8×2` empeoran
-  (5.24→4.95× y 5.09→4.30×).
-- En un solo equipo basta OpenMP. Los procesos se vuelven necesarios con varios
-  nodos, donde no hay memoria compartida.
-
-La configuración mínima del curso, `4×8`, se midió en esta laptop: a `N=512` la
-mediana de `4×8` fue 38.96 s (vs. 32.79 s de `1×8`) y
-`N=1024` con `4×8` completó en 285.43 s (~2.1 GB solo en las dos mallas).
-Las mediciones están versionadas en `docs/mediciones/`; ver
-`docs/MEDICIONES_4x8.md` y `docs/mediciones/README.md`.
-
-Reproducir esta tabla (dentro del contenedor):
+Las de simulación y rendimiento necesitan primero estas corridas:
 
 ```bash
-N=512 STEPS=200 CONFIGS="1x1 1x2 1x4 1x8 1x16 2x2 2x4 2x8 4x2 4x4 8x1 8x2" \
-  ./scripts/scaling.sh
+mkdir -p data/figs
+./scripts/docker_shell.sh bash -lc '
+  export OMP_NUM_THREADS=4 RUN="mpirun -np 4 --bind-to none ./build/gas"
+  GEOM=chamber P_RATIO=10 RAMP=8 PROFILE_CSV=data/figs/chamber_profile.csv \
+    $RUN 128 150 4 50 data/figs/chamber2
+  GEOM=sphere PROFILE_CSV=data/figs/sphere_profile.csv \
+    $RUN 128 75 4 25 data/figs/sphere2'
+python3 scripts/make_figures.py
+python3 scripts/plot_evolution.py
 ```
 
-## Estructura
+Todas quedan en `docs/figs/`.
 
-```
-.
-├── CMakeLists.txt
-├── src/gas.cpp          # autómata + driver BSP/OpenMP + VTK
-├── tests/hello.cpp      # smoke test BSPlib + OpenMP
-├── tests/halo.cpp       # test de intercambio de halos
-├── docker/Dockerfile    # Ubuntu + OpenMPI + BSPonMPI
-├── scripts/             # build, run, scaling, figuras, shell docker
-│   ├── make_comm_figures.py
-│   ├── make_figures.py
-│   └── plot_evolution.py
-├── data/                # salida .vti y CSV (ignorada por git)
-├── results/             # CSV de scaling (ignorado por git)
-├── docs/
-│   ├── mediciones/      # CSV versionados de scaling y 4×8
-│   ├── informe.tex / informe.pdf
-│   ├── presentacion_clase.tex / .pdf   # versión para la clase (se presenta)
-│   ├── presentacion.tex / presentacion.pdf   # propuesta completa (referencia)
-│   ├── JUSTIFICACION_GAS_IDEAL.md
-│   └── figs/            # figuras del informe y la presentación
-├── ejemplos/            # material original del curso
-└── AI_HANDOFF.md        # contexto completo para revisión por otra IA
-```
+## Limitaciones
 
-## Limitaciones y trabajo futuro
-
-- Modelo LGA 6-velocidades: anisotropía cúbica (no reproduce Navier–Stokes) y
-  poca termalización; se puede
-  mejorar con partícula en reposo, más direcciones o reglas de colisión
-  específicas.
-- La cámara ya está implementada (escalón o `RAMP`); falta la opción de paredes
-  reflectantes para un recipiente cerrado (hoy todo es periódico).
-- Es un modelo isotérmico: no captura el enfriamiento adiabático.
-- El VTK solo exporta densidad; se puede agregar momento/velocidad.
-- Optimizaciones: `-march=native`, eliminar branches en el streaming, tablas
-  de colisión sin hash, comunicación solapada (fuera del modelo BSP puro).
-- Medir la escalabilidad de 4×8 en un equipo con 32 núcleos.
+- El modelo es isotérmico y, con 6 direcciones, no es isótropo: describe la expansión
+  de forma cualitativa.
+- Los bordes son periódicos: no simula un recipiente cerrado.
+- Las mediciones son de una laptop de 8 núcleos, así que no muestran la escalabilidad
+  de 4×8 con 32 núcleos.

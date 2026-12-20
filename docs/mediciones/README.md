@@ -2,8 +2,7 @@
 
 Corridas realizadas el 2026-12-19 en la laptop AMD Ryzen 7 PRO 4750U
 (8 núcleos físicos / 16 hilos lógicos), dentro de Docker, sin VTK y con
-`--bind-to none`. Se siguieron los pasos de
-[`../MEDICIONES_4x8.md`](../MEDICIONES_4x8.md).
+`--bind-to none`, usando `scripts/scaling.sh`.
 
 ## Archivos
 
@@ -11,7 +10,7 @@ Corridas realizadas el 2026-12-19 en la laptop AMD Ryzen 7 PRO 4750U
   200 pasos (15 filas).
 - `n1024_4x8.csv`: una corrida de `4×8` con `N=1024` y 200 pasos.
 - `scaling_n512_s200_*.csv`: mediciones `N=512` de la tabla principal del
-  informe (12 configuraciones en total).
+  informe (12 configuraciones, una corrida cada una), del 2026-12-16.
 
 En todos los casos `mass0 == mass1` (ΔM = 0).
 
