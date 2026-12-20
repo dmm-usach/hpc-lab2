@@ -82,7 +82,7 @@
       \begin{itemize}
         \item C++, BSPlib para procesos y OpenMP para hilos,
         \item ejecución exigente pero posible en un PC,
-        \item objetivo de referencia $4$ procesos $\times$ $8$ hilos,
+        \item configuración mínima: $4$ procesos $\times$ $8$ hilos,
         \item entregables: código, informe y presentación.
       \end{itemize}
     \item Desafío: comunicación regular, conservación exacta y buen
@@ -262,7 +262,7 @@
   \begin{columns}[T]
     \begin{column}{0.56\textwidth}
       \centering
-      \includegraphics[width=\textwidth]{hybrid_2x4.png}\par
+      \includegraphics[width=\textwidth]{hybrid_4x8.png}\par
       \vspace{1mm}
       {\footnotesize \textcolor{halo}{\rule{2.5mm}{2.5mm}}\ \textbf{Halos} (capas
       fantasma): copia del borde del vecino}
@@ -270,18 +270,18 @@
     \begin{column}{0.42\textwidth}
       \begin{block}{Procesos (BSPlib)}
         \footnotesize
-        El cubo se corta en $P=2$ bloques de capas en $x$. Cada proceso tiene
-        \alert{su propia memoria}: no ve los datos del otro.
+        El cubo se corta en $P=4$ bloques de capas en $x$. Cada proceso tiene
+        \alert{su propia memoria}: no ve los datos de los otros.
       \end{block}
       \begin{block}{Hilos (OpenMP)}
         \footnotesize
-        Dentro de cada bloque, $T=4$ hilos se reparten las capas.
+        Dentro de cada bloque, $T=8$ hilos se reparten las capas.
         \alert{Comparten memoria}: no necesitan mensajes.
       \end{block}
-      \begin{block}{Nuestro mejor híbrido}
+      \begin{block}{Configuración solicitada}
         \footnotesize
-        2 procesos $\times$ 4 hilos = \alert{8 hilos}, tantos como núcleos
-        físicos.
+        4 procesos $\times$ 8 hilos por proceso\\
+        = \alert{32 hilos en total}.
       \end{block}
     \end{column}
   \end{columns}
@@ -333,9 +333,9 @@
     \node[tile] at ([yshift=-3mm]panel.center -| {$(panel.west)!0.17!(panel.east)$})
       {{\LARGE\bfseries 512}\\[0.5mm]{\scriptsize Celdas por dimensión\strut}};
     \node[tile] at ([yshift=-3mm]panel.center)
-      {{\LARGE\bfseries 12}\\[0.5mm]{\scriptsize Combinaciones procesos $\times$ hilos\strut}};
+      {{\LARGE\bfseries 13}\\[0.5mm]{\scriptsize Combinaciones procesos $\times$ hilos\strut}};
     \node[tile] at ([yshift=-3mm]panel.center -| {$(panel.west)!0.83!(panel.east)$})
-      {{\LARGE\bfseries 16}\\[0.5mm]{\scriptsize Hilos en total, como máximo\strut}};
+      {{\LARGE\bfseries 32}\\[0.5mm]{\scriptsize Hilos en total, como máximo\strut}};
   \end{tikzpicture}}
 
   \vspace{3mm}
@@ -370,13 +370,13 @@
           minimum width=\dimexpr\textwidth-1pt\relax, minimum height=1.75cm] (panel) {};
     \node[anchor=north west, text=block title.bg, font=\small]
       at ([xshift=3mm,yshift=-1.5mm]panel.north west)
-      {\textbf{Ejemplo, híbrido $\mathbf{2\times4}$:} 2 procesos con 4 hilos cada uno};
+      {\textbf{Cómo se reparte en $\mathbf{4\times8}$:} 4 procesos con 8 hilos cada uno};
     \node[dato] at ([yshift=-3mm]panel.center -| {$(panel.west)!0.17!(panel.east)$})
-      {{\large\bfseries\strut 256 capas}\\[-0.3mm]{\scriptsize por proceso\strut}};
+      {{\large\bfseries\strut 128 capas}\\[-0.3mm]{\scriptsize por proceso\strut}};
     \node[dato] at ([yshift=-3mm]panel.center)
-      {{\large\bfseries\strut 64 capas}\\[-0.3mm]{\scriptsize por hilo\strut}};
+      {{\large\bfseries\strut 16 capas}\\[-0.3mm]{\scriptsize por hilo\strut}};
     \node[dato] at ([yshift=-3mm]panel.center -| {$(panel.west)!0.83!(panel.east)$})
-      {{\large\bfseries\strut 16,8 millones}\\[-0.3mm]{\scriptsize de celdas por hilo\strut}};
+      {{\large\bfseries\strut 4,2 millones}\\[-0.3mm]{\scriptsize de celdas por hilo\strut}};
   \end{tikzpicture}}
 \end{frame}
 
@@ -445,16 +445,16 @@
       \end{block}
       \begin{block}{Mejor híbrido}
         \footnotesize
-        \alert{$2\times4$}, solo $1.8\%$ más lento.
+        \alert{$2\times4$}, $3.8\%$ más lento: rendimiento similar.
       \end{block}
-      \begin{block}{Con 16 hilos}
+      \begin{block}{Configuración solicitada, $4\times8$}
         \footnotesize
-        No mejoró el mejor tiempo obtenido.
+        \alert{Funciona}, pero sus 32 hilos se turnan en 8 núcleos: no supera a $1\times8$.
       \end{block}
       \vspace{1mm}
-      {\scriptsize \textbf{Condiciones:} $N=512$, 200 pasos, sin VTK. Ryzen 7 PRO
-      4750U (8 núcleos físicos, 16 hilos lógicos), Docker. Las 12
-      combinaciones están en el informe.\par}
+      {\scriptsize \textbf{Condiciones:} $N=512$, 200 pasos, sin VTK, Docker.
+      Ryzen 7 PRO 4750U: 8 núcleos físicos, 16 hilos lógicos. $4\times8$ también
+      se ejecutó con $N=1024$. Las 13 combinaciones están en el informe.\par}
     \end{column}
   \end{columns}
 \end{frame}
@@ -472,14 +472,14 @@
         \footnotesize
         Dos caras por proceso y paso.
       \end{block}
-      \begin{block}{También se espera}
+      \begin{block}{Lo caro es esperar}
         \footnotesize
-        $4\times2$ y $4\times4$ envían lo mismo por proceso: el costo depende
-        también de la \alert{espera en la barrera}.
+        Con 4 procesos (azul oscuro) se envía lo mismo, pero el costo cambia. En
+        $4\times2$, \alert{$3.5$ de $4.9$ s} son espera al proceso más lento.
       \end{block}
       \begin{block}{Mejor híbrido}
         \footnotesize
-        $2\times4$: solo \alert{$1.1\%$} del tiempo.
+        $2\times4$: \alert{$2\%$} del tiempo.
       \end{block}
     \end{column}
   \end{columns}
@@ -493,8 +493,8 @@
   \end{block}
   \begin{block}{2. Rendimiento híbrido}
     \small
-    Speedup de \alert{$5.26\times$} en $2\times4$, frente a $5.35\times$ en OpenMP
-    $1\times8$.
+    Con 8 hilos, $2\times4$ (\alert{$5.11\times$}) rinde de forma similar a OpenMP
+    $1\times8$ ($5.31\times$).
   \end{block}
   \begin{block}{3. Cuándo conviene}
     \small
@@ -503,7 +503,7 @@
   \end{block}
   \begin{block}{4. Trabajo futuro}
     \small
-    Evaluar $4\times8$ con $N=1024$ en un nodo de 32 hilos.
+    Medir $4\times8$ en un equipo con 32 núcleos, para evaluar su escalabilidad.
   \end{block}
 \end{frame}
 

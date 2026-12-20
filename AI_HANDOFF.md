@@ -104,7 +104,8 @@ La documentación original del curso está en `ejemplos/`:
 
 ### 2.3 Pendiente / no bloqueante
 
-- Corrida **4×8 real** en un nodo de 32 hilos (la laptop es 8C/16T).
+- Escalabilidad de **4×8** en un equipo con 32 núcleos (en la laptop, 8C/16T, ya
+  se ejecutó).
 - Paredes reflectantes (hoy todo es periódico).
 - Modelo térmico para expansión adiabática (hoy isotérmico).
 - Exportar presión/velocidad al VTK (hoy la presión se deriva de la densidad).
@@ -157,8 +158,9 @@ de BSPlib (no versionado), da `.vti` idénticos entre `P=1` y `P=2,3,4` (esfera,
   33%. No afecta masa, momento ni la comparación serial/paralelo. Se arregla
   generando cada tabla como una **permutación** del grupo (probado: vuelve a
   33%), pero obliga a regenerar las figuras de la cámara.
-- **Repeticiones.** `scaling.sh` corre cada configuración una vez. Si la tabla
-  salió de una sola corrida, conviene repetirla o declararlo en el informe.
+- **Repeticiones (resuelto el 2026-12-19).** La tabla principal es de una corrida
+  por combinación. `1×8`, `2×4` y `4×8` se repitieron 5 veces
+  (`docs/mediciones/`); la presentación usa esas medianas.
 
 ---
 
@@ -774,21 +776,21 @@ buffers locales ≈260 MiB):
 
 Interpretación:
 
-- Con 8 hilos, el menor tiempo es de solo OpenMP (1×8, 5.35×, eficiencia 67%).
-  El híbrido 2×4 queda a 1.8% (5.26×) y supera a solo procesos BSP (8×1, 4.57×).
+- Con 8 hilos, el menor tiempo es de solo OpenMP (1×8, mediana 5.31×, eficiencia
+  66%). El híbrido 2×4 (5.11×) es 3.8% más lento, con rangos que se superponen:
+  rendimiento similar. No usar el 1.8% de la corrida única.
 - **No afirmar que es memory-bound:** no se midió. 1×8 mueve ~5 GB/s (estimando
   6 bytes por celda y paso), muy por debajo de lo que da esa memoria.
-- La comunicación es ~1.1% en 2×4 y ~12.6% en 4×2. No es volumen: 4×4 envía lo
-  mismo por proceso y marca ~3.7%. En 4×2 son 106 MB por proceso en 4.9 s: casi
-  todo es **espera en `bsp_sync`**. Se confirma si `compute_max_s` de 4×2 en el
-  CSV se acerca al tiempo total (38.8 s).
+- La comunicación es ~2% en 2×4 y ~12.6% en 4×2. No es volumen: 4×4 envía lo
+  mismo por proceso y marca ~3.7%. En 4×2 unos 3.5 de los 4.9 s son espera al proceso
+  más lento: calcula 37.39 s de 38.76 s (`compute_max_s` en el CSV).
 - `2P/N` compara bytes con celdas, no tiempos: **no predice** esos porcentajes.
 - Un `N` mayor no favorece siempre al híbrido: de `N=256` a `N=512`, 2×4 y 4×2
   mejoran (3.32→5.26× y 3.15→4.49×), pero 4×4 y 8×2 empeoran (5.24→4.95× y
   5.09→4.30×).
 - Con 16 hilos no mejora (1×16 5.18×, 4×4 4.95×, 2×8 4.58×, 8×2 4.30×): hay 8
   núcleos físicos.
-- El objetivo 4×8 requiere un nodo de 32 hilos; `N=1024` (~2.1 GB solo en
+- Evaluar la escalabilidad de 4×8 requiere 32 núcleos; `N=1024` (~2.1 GB solo en
   mallas) queda como propuesta para ese nodo, con cuidado por los buffers VTK.
 - Se midió igualmente `4×8` en esta laptop (ver `docs/MEDICIONES_4x8.md` y
   `docs/mediciones/`): a `N=512`, medianas de 5 repeticiones: `1×8` 32.79 s,
@@ -805,7 +807,7 @@ usarlas para medir rendimiento. La tabla se midió sin perfil.
 
 ### 11.1 Entregables
 
-- `docs/informe.pdf` (16 páginas, fuente `docs/informe.tex`):
+- `docs/informe.pdf` (17 páginas, fuente `docs/informe.tex`):
   modelo, reglas, paralelización, validación, resultados, evolución temporal
   y apéndices. **Incluye resultados.**
 - `docs/presentacion_clase.pdf` (20 páginas, fuente
@@ -813,7 +815,7 @@ usarlas para medir rendimiento. La tabla se midió sin perfil.
   clase**. Incluye sistema, reglas del CA, paralelización híbrida (dos
   niveles, superpaso BSP y "Justificación del diseño híbrido" con lo
   que se midió, N=512), validación, resultados medidos con
-  `N=512` (gráfico con 7 configuraciones; la tabla completa está en el informe), costo de
+  `N=512` (gráfico con 5 configuraciones; la tabla completa está en el informe), costo de
   comunicación y conclusiones. Los separadores indican quién
   presenta cada parte (`\parte{título}{temas}{nombre}`). Sus primeras
   slides se copiaron desde `presentacion.tex`; los cambios para la clase se
@@ -845,8 +847,7 @@ latexmk -pdf presentacion_clase.tex
 | `communication_volume_3d.png` | Vista 3D del subdominio | Informe y presentación |
 | `halo_exchange.png` | Detalle `bsp_put`/`bsp_sync` | Informe y presentación |
 | `hybrid_threads.png` | Procesos × hilos, 4×4 | Informe |
-| `hybrid_4x8.png` | Procesos × hilos, 4×8 | Propuesta (`presentacion.tex`) |
-| `hybrid_2x4.png` | Procesos × hilos, 2×4 | Presentación de clase |
+| `hybrid_4x8.png` | Procesos × hilos, 4×8 | Presentación de clase y propuesta |
 
 ### 11.3 Figuras de resultados
 
@@ -858,7 +859,7 @@ latexmk -pdf presentacion_clase.tex
 | `evolution_chamber.gif` | Animación del perfil | Informe (texto) |
 | `scaling.png` | Tiempo y speedup | Informe |
 | `comm_fraction.png` | Fracción de comunicación (sin 2×2) | Informe |
-| `rendimiento_clase.png` | Speedup y tiempo, 7 configuraciones | Presentación de clase |
+| `rendimiento_clase.png` | Speedup y tiempo, 5 configuraciones | Presentación de clase |
 | `comunicacion_clase.png` | Fracción de comunicación, letra grande | Presentación de clase |
 
 ### 11.4 Figuras auxiliares no versionadas
@@ -911,7 +912,7 @@ python3 scripts/plot_evolution.py
 3. **BSPlib no thread-safe**: llamadas solo desde el hilo maestro.
 4. **Costo de comunicación** con `P` grande: medir; elegir `P` según el tamaño
    local.
-5. **No hay nodo de 32 hilos** en la laptop: correr 4×4 local; 4×8 en cluster.
+5. **La laptop tiene 8 núcleos**: 4×8 se ejecuta con sobresuscripción.
 6. **Modelo isotérmico**: no captura enfriamiento adiabático.
 7. **Anisotropía del LGA**: comparar tendencias cualitativas; evaluar partícula
    en reposo.
@@ -935,7 +936,7 @@ python3 scripts/plot_evolution.py
 5. Optimizar streaming (`-march=native`, sin ramas) y evaluar 2D/3D
    decomposition.
 6. Tests CTest con aserciones de invariantes y comparación P=1 vs P=4.
-7. Decidir sobre las tablas de colisión y las repeticiones (§2.5).
+7. Decidir sobre las tablas de colisión (§2.5).
 
 ---
 

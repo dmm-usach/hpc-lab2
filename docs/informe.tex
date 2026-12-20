@@ -441,17 +441,19 @@ alltoall de BSPonMPI, no el ancho de banda. Con $N=512$ (el tamaño medido en
 esta laptop), cada cara mide $264$ KB y cada rank envía $528$ KB por paso, sin
 importar $P$; con $P=4$ el volumen local es de $33.5$ MB.
 
-\paragraph{Tamaño del experimento y objetivo $4\times8$.}
+\paragraph{Tamaño del experimento y configuración $4\times8$.}
+El curso pide $4\times8$ como configuración mínima.
 Con $N=256$ y $4\times8=32$ hilos, cada hilo procesa apenas medio millón de
 celdas por paso, por lo que el término fijo $l$ (la barrera) gana peso frente
 al cómputo. En esta laptop usamos $N=512$ como tamaño principal: con 8 hilos en
 total, cada uno recibe $16.8$ millones de celdas, y las dos mallas ocupan
-$\approx260$ MiB, un tamaño manejable en esta máquina. Para
-que la configuración $4\times8$ se justifique en un nodo de 32 hilos se propone
+$\approx260$ MiB, un tamaño manejable en esta máquina. Para aprovechar
+$4\times8$ en un equipo con 32 núcleos se propone
 $N=1024$ (tabla~\ref{tab:sizing}): la razón $2P/N$ baja a menos del $1\%$
 y cada hilo recibe $33.5$ millones de celdas, con una memoria total de
-$2.1$ GB; sin embargo, al escribir VTK se agregan varios GB de buffers
-temporales, por lo que no se usó como primer caso en esta máquina.
+$2.1$ GB; al escribir VTK se agregan varios GB de buffers temporales. En esta
+laptop ambas cosas se ejecutaron, $4\times8$ con $N=512$ y con $N=1024$, sin VTK
+(sección~\ref{sec:rep}).
 
 \begin{table}[H]
 \centering
@@ -571,7 +573,7 @@ de $x=80$ mm: esa es la banda densa del paso 100.}
 La tabla~\ref{tab:perf} resume el tiempo del loop para $N=512$ y $200$ pasos en
 una laptop AMD Ryzen 7 PRO 4750U (8 núcleos, 16 hilos), dentro de Docker y sin
 VTK. Se eligió $N=512$ en lugar de $N=256$ para que cada hilo tuviera más
-trabajo por paso.
+trabajo por paso. Cada combinación de esta tabla se midió una vez.
 
 \begin{table}[H]
 \centering
@@ -601,9 +603,9 @@ $P$ & $T$ & hilos totales & tiempo (s) & speedup \\
 \begin{figure}[H]
 \centering
 \includegraphics[width=\textwidth]{scaling.png}
-\caption{Tiempo y speedup para $N=512$, 200 pasos. El menor tiempo es de solo
-OpenMP ($1\times8$); el híbrido $2\times4$ queda a $1.8\%$ y supera a usar solo
-procesos BSP ($8\times1$).}
+\caption{Tiempo y speedup para $N=512$, 200 pasos, una corrida por combinación.
+El menor tiempo es de solo OpenMP ($1\times8$), seguido de cerca por el híbrido
+$2\times4$.}
 \label{fig:scaling}
 \end{figure}
 
@@ -611,9 +613,46 @@ procesos BSP ($8\times1$).}
 \centering
 \includegraphics[width=0.62\textwidth]{comm_fraction.png}
 \caption{Fracción del tiempo de loop atribuida a comunicación (halos +
-\texttt{bsp\_sync}) en las configuraciones con $P>1$.}
+\texttt{bsp\_sync}) en las configuraciones con $P>1$, una corrida por
+combinación. La tabla~\ref{tab:rep} muestra las repeticiones.}
 \label{fig:comm}
 \end{figure}
+
+\subsection{Repeticiones y configuración $4\times8$}
+\label{sec:rep}
+
+Para conocer la variación entre corridas, $1\times8$, $2\times4$ y $4\times8$ se
+midieron cinco veces de forma intercalada, en la misma laptop
+(tabla~\ref{tab:rep}). Había aplicaciones de escritorio abiertas, por lo que se
+reporta la mediana. Los datos están en \texttt{docs/mediciones/}.
+
+\begin{table}[H]
+\centering
+\caption{Cinco repeticiones con $N=512$ y 200 pasos. El speedup usa la mediana y la
+corrida serial de la tabla~\ref{tab:perf}; la comunicación es la mediana del
+porcentaje.}
+\label{tab:rep}
+\begin{tabular}{rrrrrrrr}
+\toprule
+$P$ & $T$ & hilos & mediana (s) & mín. (s) & máx. (s) & speedup & comunicación \\
+\midrule
+1 & 8 & 8  & 32.79 & 29.46 & 34.66 & 5.31 & $0.3\%$ \\
+2 & 4 & 8  & 34.03 & 31.98 & 38.89 & 5.11 & $2.0\%$ \\
+4 & 8 & 32 & 38.96 & 37.70 & 39.41 & 4.47 & $6.8\%$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Las medianas de $1\times8$ y $2\times4$ difieren en $3.8\%$ y sus rangos se
+superponen: ambas rinden de forma similar. La configuración mínima, $4\times8$,
+ejecuta correctamente pero no supera a $1\times8$, porque sus 32 hilos comparten 8
+núcleos físicos (sobresuscripción). Este resultado no mide la escalabilidad del
+diseño con 32 núcleos.
+
+También se ejecutó $4\times8$ una vez con $N=1024$ y 200 pasos: tomó $285.43$ s, con
+$2.3\%$ de comunicación. No se calcula speedup porque no se midió la corrida serial
+de ese tamaño. En las 16 corridas la masa final es idéntica a la inicial
+($M=3298373$ con $N=512$ y $M=26356640$ con $N=1024$).
 
 \subsection{Evolución temporal}
 
@@ -649,29 +688,33 @@ ancho RMS y fracción de masa con $x\ge 0.25N$.}
 
 \begin{itemize}[leftmargin=*]
   \item Agregar hilos ayuda hasta ocupar los 8 núcleos físicos: $1\times8$ logra
-        $5.35\times$, una eficiencia de $67\%$. No se midió la causa de esa
+        una mediana de $5.31\times$, una eficiencia de $66\%$. No se midió la causa de esa
         pérdida; puede influir que el procesador baje su frecuencia con todos
         los núcleos activos y que los hilos compartan caché y memoria.
-  \item Con 8 hilos en total, el híbrido $2\times4$ alcanza $5.26\times$
-        ($1.8\%$ más lento que $1\times8$) y supera a usar solo procesos BSP,
-        $8\times1$ ($4.57\times$).
-  \item La comunicación es $\approx1.1\%$ del loop en $2\times4$, pero
-        $\approx12.6\%$ en $4\times2$. El volumen no lo explica: $4\times4$
-        envía lo mismo por proceso y marca $\approx3.7\%$. En $4\times2$ cada
-        proceso envía $106$ MB en los 200 pasos y la fase de comunicación toma
-        $4.9$ s, demasiado para ser solo copia: casi todo es espera en
-        \texttt{bsp\_sync}.
-  \item Un tamaño mayor no favorece siempre al híbrido. Al pasar de $N=256$ a
+  \item Con 8 hilos en total, el híbrido $2\times4$ alcanza una mediana de
+        $5.11\times$: es $3.8\%$ más lento que $1\times8$, una diferencia menor
+        que la variación entre corridas. Es el mejor híbrido medido y supera a
+        usar solo procesos BSP, $8\times1$ ($4.57\times$, una corrida).
+  \item La comunicación es $\approx2\%$ del loop en $2\times4$, pero
+        $\approx12.6\%$ en $4\times2$. El volumen no lo explica: $4\times4$ y
+        $4\times8$ envían lo mismo por proceso y marcan $\approx3.7\%$ y
+        $\approx6.8\%$. En $4\times2$ la fase de comunicación más larga toma
+        $4.9$ s; el proceso más lento calcula $37.4$ s de los $38.8$ s totales y
+        comunica a lo más $1.4$ s, así que unos $3.5$ s son espera al proceso más
+        lento. En $4\times4$ esa espera es de $0.35$ s.
+  \item Los datos no muestran que un tamaño mayor favorezca siempre al híbrido. Al pasar de $N=256$ a
         $N=512$, $2\times4$ sube de $3.32\times$ a $5.26\times$ y $4\times2$ de
         $3.15\times$ a $4.49\times$, pero $4\times4$ baja de $5.24\times$ a
-        $4.95\times$ y $8\times2$ de $5.09\times$ a $4.30\times$.
-  \item Con 16 hilos no se mejora el tiempo de $1\times8$: $1\times16$
-        ($5.18\times$), $4\times4$ ($4.95\times$), $2\times8$ ($4.58\times$) y
-        $8\times2$ ($4.30\times$). La máquina tiene solo 8 núcleos físicos.
-  \item El objetivo $4\times8$ requiere un nodo de 32 hilos. El tamaño propuesto
-        es $N=1024$, con $2P/N$ menor que $1\%$ (tabla~\ref{tab:sizing}), aunque
-        el VTK agregue varios GB de memoria. En esta laptop, $2\times4$ es la
-        mejor configuración híbrida medida.
+        $4.95\times$ y $8\times2$ de $5.09\times$ a $4.30\times$. Son mediciones
+        de una corrida, con una variación que en $2\times4$ llegó a $14\%$
+        respecto de la mediana.
+  \item Con 16 y 32 hilos no se mejora el tiempo de $1\times8$: $1\times16$
+        ($5.18\times$), $4\times4$ ($4.95\times$), $2\times8$ ($4.58\times$),
+        $4\times8$ ($4.47\times$) y $8\times2$ ($4.30\times$). La máquina tiene
+        solo 8 núcleos físicos.
+  \item Evaluar la escalabilidad de $4\times8$ requiere un equipo con 32 núcleos. El
+        tamaño propuesto es $N=1024$, con $2P/N$ menor que $1\%$
+        (tabla~\ref{tab:sizing}); ya se comprobó que ejecuta correctamente.
   \item La comparación byte a byte serial/paralelo es una validación fuerte de
         la corrección del esquema híbrido.
 \end{itemize}
@@ -687,15 +730,16 @@ de halos funciona para $P$ arbitrario, incluso si $P$ no divide a $N$. El mapeo
 a neón permite reportar magnitudes físicas reales y la cámara de dos presiones
 da un gradiente explícito.
 
-Con $N=512$ y 8 hilos, el híbrido $2\times4$ llega a $5.26\times$ y solo OpenMP a
-$5.35\times$: en un solo equipo el híbrido casi no cuesta, pero ahí basta con
-OpenMP. Los procesos se vuelven necesarios con varios nodos, donde no hay memoria
+Con $N=512$ y 8 hilos, el híbrido $2\times4$ llega a $5.11\times$ y solo OpenMP a
+$5.31\times$: en un solo equipo rinden de forma similar, y ahí basta con OpenMP. La
+configuración mínima del curso, $4\times8$, se ejecutó correctamente con $N=512$ y
+$N=1024$; en una laptop de 8 núcleos no supera a $1\times8$. Los procesos se vuelven necesarios con varios nodos, donde no hay memoria
 compartida.
 
 Trabajo futuro:
 \begin{enumerate}[leftmargin=*]
-  \item Correr $4\times8$ con $N=1024$ en un nodo de 32 hilos y completar
-        \emph{weak scaling}.
+  \item Medir $4\times8$ con $N=1024$ en un equipo con 32 núcleos, para evaluar
+        su escalabilidad, y completar \emph{weak scaling}.
   \item Agregar paredes reflectantes para un recipiente cerrado.
   \item Evaluar un LGA térmico (partícula en reposo, energía) para expansión
         adiabática.

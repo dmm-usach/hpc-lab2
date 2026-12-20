@@ -252,12 +252,14 @@ sin VTK, dentro de Docker:
 
 Lectura:
 
-- Con 8 hilos en total, el híbrido `2×4` (5.26×) queda a 1.8% de solo OpenMP
-  `1×8` (5.35×) y supera a usar solo procesos BSP `8×1` (4.57×).
-- Con 16 hilos no mejora: la máquina tiene 8 núcleos físicos.
-- La comunicación es ~1.1% del loop en `2×4` y ~12.6% en `4×2`. No es por
-  volumen (`4×4` envía lo mismo por proceso y marca ~3.7%): casi todo es espera
-  en `bsp_sync`.
+- La tabla se midió una vez por combinación. `1×8`, `2×4` y `4×8` se repitieron
+  5 veces (medianas: 32.79, 34.03 y 38.96 s).
+- Con 8 hilos en total, el híbrido `2×4` (mediana 5.11×) rinde de forma similar a
+  solo OpenMP `1×8` (5.31×): 3.8% más lento, con rangos que se superponen.
+- Con 16 y 32 hilos no mejora: la máquina tiene 8 núcleos físicos.
+- La comunicación es ~2% del loop en `2×4` y ~12.6% en `4×2`. No es por
+  volumen (`4×4` envía lo mismo por proceso y marca ~3.7%): en `4×2`, unos 3.5 de
+  los 4.9 s son espera al proceso más lento.
 - `2P/N` compara bytes enviados con celdas calculadas; no predice estos tiempos.
 - Un `N` mayor no favorece siempre al híbrido: de `N=256` a `N=512`, `2×4` y
   `4×2` mejoran (3.32→5.26× y 3.15→4.49×), pero `4×4` y `8×2` empeoran
@@ -265,8 +267,8 @@ Lectura:
 - En un solo equipo basta OpenMP. Los procesos se vuelven necesarios con varios
   nodos, donde no hay memoria compartida.
 
-El objetivo `4×8` necesita un nodo de 32 hilos; en esta laptop se midió
-igualmente: a `N=512` la mediana de `4×8` fue 38.96 s (vs. 32.79 s de `1×8`) y
+La configuración mínima del curso, `4×8`, se midió en esta laptop: a `N=512` la
+mediana de `4×8` fue 38.96 s (vs. 32.79 s de `1×8`) y
 `N=1024` con `4×8` completó en 285.43 s (~2.1 GB solo en las dos mallas).
 Las mediciones están versionadas en `docs/mediciones/`; ver
 `docs/MEDICIONES_4x8.md` y `docs/mediciones/README.md`.
@@ -316,4 +318,4 @@ N=512 STEPS=200 CONFIGS="1x1 1x2 1x4 1x8 1x16 2x2 2x4 2x8 4x2 4x4 8x1 8x2" \
 - El VTK solo exporta densidad; se puede agregar momento/velocidad.
 - Optimizaciones: `-march=native`, eliminar branches en el streaming, tablas
   de colisión sin hash, comunicación solapada (fuera del modelo BSP puro).
-- Estudio de scaling en un nodo de 32 hilos para el 4×8 real.
+- Medir la escalabilidad de 4×8 en un equipo con 32 núcleos.

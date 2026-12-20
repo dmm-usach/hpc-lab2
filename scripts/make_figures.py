@@ -3,6 +3,7 @@
 
 Requiere que existan los .vti en data/figs (ver README). No necesita MPI.
 """
+import csv
 import os
 import struct
 
@@ -10,6 +11,7 @@ import numpy as np
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.patches import Patch
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "data", "figs")
@@ -167,72 +169,85 @@ def save_scaling():
 
 # ---------------------------------------------------------------------------
 # Figuras de la presentación de clase. Son archivos aparte para no cambiar los
-# del informe (scaling.png y comm_fraction.png). Mismos datos medidos.
+# del informe (scaling.png y comm_fraction.png). Leen docs/mediciones/.
+# 1×8, 2×4 y 4×8: mediana de 5 corridas; las demás, una corrida.
 # ---------------------------------------------------------------------------
 C_FOCO = "#262686"    # azul de los bloques de Beamer
 C_RESTO = "#b4b4dc"   # lavanda del tema
 C_TINTA = "#222222"
 C_SUAVE = "#555555"
+MEDICIONES = os.path.join(ROOT, "docs", "mediciones")
 
 
 def _es(x, dec):
     return f"{x:.{dec}f}".replace(".", ",")
 
 
+def leer_mediciones():
+    """{"PxT": (tiempo, % comunicación, repeticiones)} con N=512."""
+    series = {}
+    for nombre in ("scaling_n512_s200_20261216_160316.csv",
+                   "scaling_n512_s200_extra_20261216_161158.csv",
+                   "n512_4x8_x5.csv"):
+        actual = {}
+        with open(os.path.join(MEDICIONES, nombre)) as f:
+            for r in csv.DictReader(f):
+                t, c = float(r["time_loop_s"]), float(r["comm_max_s"])
+                actual.setdefault(f"{r['P']}×{r['T']}", []).append(
+                    (t, 100 * c / t))
+        series.update(actual)   # la serie de 5 reemplaza a la de una corrida
+    return {k: (float(np.median([a for a, _ in v])),
+                float(np.median([b for _, b in v])), len(v))
+            for k, v in series.items()}
+
+
 def save_rendimiento_clase():
-    # (grupo, configuración, tipo, tiempo [s], destacar)
-    filas = [
-        (None, "1×1", "serial", 173.99, False),
-        ("8 hilos en total", "1×8", "solo OpenMP", 32.51, True),
-        (None, "2×4", "híbrido", 33.09, True),
-        (None, "8×1", "solo BSP", 38.10, False),
-        (None, "4×2", "híbrido", 38.76, False),
-        ("16 hilos en total", "1×16", "solo OpenMP", 33.56, False),
-        (None, "4×4", "híbrido", 35.17, False),
-    ]
-    base = filas[0][3]
-    fig, ax = plt.subplots(figsize=(4.1, 3.0), constrained_layout=True)
-    y = 0.0
-    for grupo, cfg, tipo, t, foco in filas:
-        if grupo:
-            y += 0.45
-            ax.text(-0.12, y, grupo, ha="right", va="center", fontsize=7.5,
-                    color=C_SUAVE, style="italic")
-            y += 0.85
-        sp = base / t
-        ax.barh(y, sp, height=0.66, color=C_FOCO if foco else C_RESTO)
+    # Solo las que cuentan la historia; las 13 están en el informe.
+    med = leer_mediciones()
+    filas = [("1×1", "serial"),
+             ("1×8", "solo OpenMP"),
+             ("2×4", "mejor híbrido"),
+             ("8×1", "solo BSP"),
+             ("4×8", "solicitada")]
+    base = med["1×1"][0]
+    fig, ax = plt.subplots(figsize=(4.3, 2.75), constrained_layout=True)
+    for y, (cfg, tipo) in enumerate(filas):
+        t, _, n = med[cfg]
+        sp, foco = base / t, n > 1
+        ax.barh(y, sp, height=0.62, color=C_FOCO if foco else C_RESTO)
         peso = "bold" if foco else "normal"
-        ax.text(-0.12, y, f"{cfg}  {tipo}", ha="right", va="center",
-                fontsize=8.5, color=C_TINTA, weight=peso)
+        ax.text(-0.14, y - 0.14, cfg, ha="right", va="center", fontsize=10.5,
+                color=C_TINTA, weight=peso)
+        ax.text(-0.14, y + 0.24, tipo, ha="right", va="center", fontsize=7.5,
+                color=C_SUAVE)
         ax.text(sp + 0.12, y, f"{_es(sp, 2)}×  ({_es(t, 2)} s)", ha="left",
-                va="center", fontsize=8.5, color=C_TINTA, weight=peso)
-        y += 1.0
+                va="center", fontsize=9.5, color=C_TINTA, weight=peso)
     ax.axvline(0, color="#999999", lw=0.8)
-    ax.set_xlim(0, 8.5)
-    ax.set_ylim(y - 0.4, -0.6)
+    ax.set_xlim(0, 8.6)
+    ax.set_ylim(len(filas) - 0.5, -0.5)
     ax.axis("off")
     ax.set_title("Speedup (y tiempo del loop)", fontsize=9, color=C_TINTA,
                  loc="left")
+    fig.legend(handles=[Patch(color=C_FOCO, label="mediana de 5 corridas"),
+                        Patch(color=C_RESTO, label="una corrida")],
+               loc="outside lower center", ncol=2, frameon=False, fontsize=8)
     fig.savefig(os.path.join(OUT, "rendimiento_clase.png"), dpi=300)
     plt.close(fig)
 
 
 def save_comunicacion_clase():
-    # comm_max / time_loop, en %; destacar las tres que se comentan
-    filas = [("2×4", 0.347587 / 33.092350, True),
-             ("2×8", 1.241483 / 38.021352, False),
-             ("4×2", 4.875211 / 38.756247, True),
-             ("4×4", 1.313433 / 35.172286, True),
-             ("8×1", 2.479270 / 38.101570, False),
-             ("8×2", 3.948521 / 40.416157, False)]
+    # % del tiempo total; se destacan las de 4 procesos: envían lo mismo
+    med = leer_mediciones()
+    cfgs = ["2×4", "2×8", "4×2", "4×4", "4×8", "8×1", "8×2"]
     fig, ax = plt.subplots(figsize=(4.1, 2.9), constrained_layout=True)
-    for i, (cfg, f, foco) in enumerate(filas):
-        ax.bar(i, 100 * f, width=0.66, color=C_FOCO if foco else C_RESTO)
-        ax.text(i, 100 * f + 0.25, f"{_es(100 * f, 1)} %", ha="center",
-                va="bottom", fontsize=10 if foco else 8.5, color=C_TINTA,
+    for i, cfg in enumerate(cfgs):
+        f, foco = med[cfg][1], cfg.startswith("4×")
+        ax.bar(i, f, width=0.70, color=C_FOCO if foco else C_RESTO)
+        ax.text(i, f + 0.25, f"{_es(f, 1)} %", ha="center",
+                va="bottom", fontsize=9.5 if foco else 8.5, color=C_TINTA,
                 weight="bold" if foco else "normal")
-    ax.set_xticks(range(len(filas)))
-    ax.set_xticklabels([f[0] for f in filas], fontsize=10, color=C_TINTA)
+    ax.set_xticks(range(len(cfgs)))
+    ax.set_xticklabels(cfgs, fontsize=10, color=C_TINTA)
     ax.set_yticks([])
     ax.set_ylim(0, 14)
     for lado in ("top", "right", "left"):

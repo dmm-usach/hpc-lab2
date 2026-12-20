@@ -7,7 +7,6 @@ Genera:
   docs/figs/communication_volume.png
   docs/figs/hybrid_threads.png
   docs/figs/hybrid_4x8.png
-  docs/figs/hybrid_2x4.png
 """
 import os
 
@@ -341,12 +340,12 @@ def communication_volume_3d():
 
 
 # ---------------------------------------------------------------------------
-def hybrid_threads(P=4, T=4, name="hybrid_threads.png", bw=2.1, fs=8.5):
+def hybrid_threads(P=4, T=4, name="hybrid_threads.png"):
     # schedule(static) + collapse(3) con x como lazo externo: cada hilo recibe
     # un grupo de capas contiguas en x (nx/T capas si la división es exacta).
     fig, ax = plt.subplots(figsize=(10, 4.9))
     x0, y0 = 0.3, 0.8
-    bh, hw = 3.0, 0.14
+    bw, bh, hw = 2.1, 3.0, 0.14
     gap = 0.28
     shades = ["#cfe2f3", "#8ab6d6"]
     for p in range(P):
@@ -358,7 +357,7 @@ def hybrid_threads(P=4, T=4, name="hybrid_threads.png", bw=2.1, fs=8.5):
             xt = x + hw + t * tw
             box(ax, xt, y0, tw, bh, shades[t % 2], "#7a9cbb", lw=0.5)
             ax.text(xt + tw / 2, y0 + bh / 2, f"h{t}", ha="center",
-                    va="center", fontsize=fs, color="#1c3f5e")
+                    va="center", fontsize=8.5, color="#1c3f5e")
         ax.text(x + bw / 2, y0 + bh + 0.15, f"proceso {p}",
                 ha="center", fontsize=13)
 
@@ -382,7 +381,6 @@ def main():
     communication_volume_3d()
     hybrid_threads()
     hybrid_threads(P=4, T=8, name="hybrid_4x8.png")
-    hybrid_threads(P=2, T=4, name="hybrid_2x4.png", bw=4.48, fs=14)
     print("Figuras en", OUT)
 
 
