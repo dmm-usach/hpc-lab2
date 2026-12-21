@@ -54,7 +54,7 @@
 \definecolor{halo}{HTML}{F6B26B}
 
 \title[Gas 3D con LGA híbrido]{Expansión de un gas 3D con autómata celular\\y paralelismo híbrido BSPlib + OpenMP}
-\subtitle{Sistema, reglas, paralelización híbrida y resultados finales}
+\subtitle{Descripción del sistema, implementación híbrida y resultados}
 \author[Ahumada, Muñoz]{Gonzalo Ahumada \and Daniel Muñoz}
 \institute[USACH]{Laboratorio 2 --- High Performance Computing\\[1mm]
            Universidad de Santiago de Chile}
@@ -67,7 +67,7 @@
 \end{frame}
 
 % ---------------------------------------------------------------------------
-\parte{Sistema y reglas del autómata}
+\parte{Descripción del sistema}
       {Problema \sep Gas ideal \sep Condición inicial \sep Reglas}
       {Daniel Muñoz}
 % ---------------------------------------------------------------------------
@@ -98,7 +98,7 @@
         \item Colisiones binarias elásticas.
         \item Gas noble monoatómico: $\gamma=5/3$, sin modos internos.
         \item A 1 atm y 300 K la corrección del virial es
-              \alert{0.05\%}: el gas ideal basta.
+              \alert{$0.05\%$}: el gas ideal basta.
       \end{itemize}
     \end{column}
     \begin{column}{0.45\textwidth}
@@ -124,21 +124,20 @@
         \draw[->] (0,0) -- (6.4,0) node[right] {$x$};
         \draw[->] (0,0) -- (0,2.5) node[above] {$\rho$};
         \draw[thick] (0,2) -- (1.9,2) -- (2.8,0.4) -- (6.2,0.4);
-        \draw[dashed] (1.9,0) -- (1.9,2);
-        \draw[dashed] (2.8,0) -- (2.8,0.4);
+        \draw[dashed] (2.35,0) -- (2.35,1.2);
+        \draw[<->] (1.9,2.3) -- (2.8,2.3) node[midway,above] {rampa $w$};
         \node at (0.8,2.2) {$\rho_H$};
         \node at (5.5,0.65) {$\rho_L$};
-        \node at (2.35,1.2) {rampa};
-        \node at (1.9,-0.25) {$x_i$};
+        \node at (2.35,-0.25) {$x_i$};
       \end{tikzpicture}
     \end{column}
     \begin{column}{0.48\textwidth}
       \begin{block}{Valores}
         \footnotesize
         \begin{itemize}
-          \item $p_H=1$ atm ($\rho_H=3$) para $x<0.25N$.
-          \item $p_L=0.1$ atm ($\rho_L=0.3$) en el resto.
-          \item Razón $10{:}1$, rampa de $w=8$ celdas.
+          \item $p_H=1$ atm ($\rho_H=3$) antes de la interfaz $x_i=0.25N$.
+          \item $p_L=0.1$ atm ($\rho_L=0.3$) después.
+          \item Razón $10{:}1$; rampa centrada de $w=8$ celdas.
         \end{itemize}
       \end{block}
       \begin{block}{Por qué}
@@ -253,7 +252,7 @@
 \end{frame}
 
 % ---------------------------------------------------------------------------
-\parte{Paralelización híbrida}
+\parte{Implementación híbrida}
       {Dos niveles \sep Superpaso BSP \sep Justificación del diseño}
       {Gonzalo Ahumada}
 % ---------------------------------------------------------------------------

@@ -39,7 +39,7 @@
   columns=fullflexible
 }
 
-\title{Expansión de un gas 3D con un autómata celular\\y paralelismo híbrido BSPlib + OpenMP}
+\title{Expansión de un gas 3D con autómata celular\\y paralelismo híbrido BSPlib + OpenMP}
 \author{Gonzalo Ahumada y Daniel Muñoz\\[2mm]
 Laboratorio 2 --- High Performance Computing\\
 Universidad de Santiago de Chile}
@@ -55,7 +55,7 @@ celular de gas reticular (LGA) de seis direcciones. La simulación se paraleliza
 de forma híbrida: procesos con BSPlib (BSPonMPI) y descomposición de dominio
 1D, e hilos con OpenMP dentro de cada subdominio. Se valida la conservación
 exacta de masa y momento, se compara la salida serial con la paralela byte a
-byte y se estudia el rendimiento en una laptop de 8 núcleos y 16 hilos. Se
+byte y se estudia el rendimiento en una laptop de 8 núcleos físicos y 16 hilos lógicos. Se
 incluye un mapeo a neón como gas concreto para reportar magnitudes físicas, y
 dos geometrías iniciales: una esfera densa y una cámara de dos presiones con
 gradiente controlado.
@@ -90,8 +90,15 @@ Los objetivos son:
 El código está en C++17, usa BSPonMPI~\cite{bsponmpi} sobre OpenMPI y se
 compila con CMake.
 
+El informe sigue los tres puntos pedidos para la entrega: la
+\textbf{descripción del sistema} (secciones~\ref{sec:fisico}
+a~\ref{sec:geom}), su \textbf{implementación en paralelismo híbrido}
+(secciones~\ref{sec:hibrido} y~\ref{sec:impl}) y los \textbf{resultados
+obtenidos} (secciones~\ref{sec:valid} y~\ref{sec:resultados}).
+
 % ---------------------------------------------------------------------------
 \section{Modelo físico}
+\label{sec:fisico}
 % ---------------------------------------------------------------------------
 
 \subsection{Gas ideal y gas noble}
@@ -178,7 +185,7 @@ configuraciones posibles.
   \draw[->,thick] (c) -- (-1.1,0)  node[left]  {$-x$};
   \draw[->,thick] (c) -- (0,1.1)   node[above] {$+y$};
   \draw[->,thick] (c) -- (0,-1.1)  node[below] {$-y$};
-  \node[align=center,font=\footnotesize] at (0,-1.75)
+  \node[align=center,font=\footnotesize,anchor=north] at (0,-1.75)
     {$\pm z$ salen del plano\\ (no dibujados)};
 \end{tikzpicture}
 \caption{Seis direcciones de movimiento por celda. Cada bit indica la
@@ -223,6 +230,7 @@ flotante en el estado y las reglas son locales y conservativas.
 
 % ---------------------------------------------------------------------------
 \section{Condiciones iniciales y geometrías}
+\label{sec:geom}
 % ---------------------------------------------------------------------------
 
 \subsection{Esfera densa}
@@ -259,14 +267,15 @@ las paredes reflectantes quedan como trabajo futuro.
 
 % ---------------------------------------------------------------------------
 \section{Paralelización híbrida}
+\label{sec:hibrido}
 % ---------------------------------------------------------------------------
 
 \subsection{Modelo BSP y BSPlib}
 
 Se usa el modelo \emph{Bulk Synchronous Parallel} (BSP)~\cite{valiant}: la computación avanza
 en superpasos, cada uno con una fase de cómputo local, una de comunicación y
-una barrera. La implementación es BSPlib~\cite{bsplib} sobre MPI (BSPonMPI). Cada rank
-ejecuta el mismo programa SPMD; el número de procesos lo fija
+una barrera. La implementación es BSPlib~\cite{bsplib} sobre MPI (BSPonMPI). Cada proceso
+(\emph{rank}, en la terminología de MPI) ejecuta el mismo programa SPMD; el número de procesos lo fija
 \texttt{mpirun -np P}.
 
 \begin{figure}[H]
@@ -305,8 +314,9 @@ a cada lado en $x$ y halos periódicos locales en $y,z$.
 \centering
 \includegraphics[width=\textwidth]{decomposition.png}
 \caption{Descomposición 1D en $x$ para $P=4$: cada rank recibe $n_x$ capas y
-dos capas fantasma. Solo las caras naranjas se comunican; los bordes $y,z$ son
-copias locales.}
+dos capas fantasma (halos, en naranja). Las flechas son la comunicación: la
+capa de borde de cada rank (azul) se copia en el halo del vecino. Los bordes
+$y,z$ son copias locales.}
 \label{fig:domain}
 \end{figure}
 
@@ -385,9 +395,10 @@ comunicación serial.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.82\textwidth]{hybrid_threads.png}
-\caption{Paralelismo híbrido: $P=4$ procesos y $T=4$ hilos. Cada hilo (h0 a h3)
-toma un grupo de capas contiguas en $x$; las barras naranjas son los halos. El
+\includegraphics[width=0.82\textwidth]{hybrid_4x8.png}
+\caption{Paralelismo híbrido en la configuración mínima: $P=4$ procesos y $T=8$
+hilos. Cada hilo (h0 a h7) toma un grupo de capas contiguas en $x$ (16 capas
+con $N=512$); las barras naranjas son los halos. El
 hilo maestro ejecuta \texttt{bsp\_put} y \texttt{bsp\_sync}.}
 \label{fig:hybrid}
 \end{figure}
@@ -432,27 +443,24 @@ Mientras más grande es el cubo, menos datos se envían por celda calculada. Est
 razón compara cantidades (bytes enviados y celdas actualizadas), no tiempos: no
 incluye $g$, $l$ ni la espera en la barrera.
 
-Con $N=256$, cada cara mide $(N+2)^2=66.6$ KB; cada rank envía dos caras, es
-decir $133$ KB por paso. Con $P=4$, el total es $0.53$ MB por paso
-($0.53$ GB en 1000 pasos). El volumen local por rank es
-$n_xN^2\approx4.2$ MB, así que la comunicación representa cerca del $3\%$ del
-volumen local por paso; el costo dominante es la latencia de la barrera y el
-alltoall de BSPonMPI, no el ancho de banda. Con $N=512$ (el tamaño medido en
-esta laptop), cada cara mide $264$ KB y cada rank envía $528$ KB por paso, sin
-importar $P$; con $P=4$ el volumen local es de $33.5$ MB.
+Con $N=512$ (el tamaño medido en esta laptop), cada cara mide $264$ KB y cada
+rank envía $528$ KB por paso, sin importar $P$. Con $P=4$, cada rank actualiza
+$33.5$ millones de celdas, así que envía cerca del $1.6\%$ de lo que calcula
+(tabla~\ref{tab:sizing}). Por eso el costo de comunicar depende más de la
+espera en la barrera que del volumen enviado (sección~\ref{sec:discusion}).
 
 \paragraph{Tamaño del experimento y configuración $4\times8$.}
 El curso pide $4\times8$ como configuración mínima.
 Con $N=256$ y $4\times8=32$ hilos, cada hilo procesa apenas medio millón de
 celdas por paso, por lo que el término fijo $l$ (la barrera) gana peso frente
-al cómputo. En esta laptop usamos $N=512$ como tamaño principal: con 8 hilos en
-total, cada uno recibe $16.8$ millones de celdas, y las dos mallas ocupan
-$\approx260$ MiB, un tamaño manejable en esta máquina. Para aprovechar
+al cómputo. En esta laptop usamos $N=512$ como tamaño principal: en $4\times8$
+cada hilo recibe $4.2$ millones de celdas, ocho veces más, y las dos mallas
+ocupan unos $268$ MB, un tamaño manejable en esta máquina. Para aprovechar
 $4\times8$ en un equipo con 32 núcleos se propone
 $N=1024$ (tabla~\ref{tab:sizing}): la razón $2P/N$ baja a menos del $1\%$
 y cada hilo recibe $33.5$ millones de celdas, con una memoria total de
 $2.1$ GB; al escribir VTK se agregan varios GB de buffers temporales. En esta
-laptop ambas cosas se ejecutaron, $4\times8$ con $N=512$ y con $N=1024$, sin VTK
+laptop, $4\times8$ se ejecutó con $N=512$ y con $N=1024$, sin VTK
 (sección~\ref{sec:rep}).
 
 \begin{table}[H]
@@ -474,6 +482,7 @@ Memoria total (2 buffers) & $33$ MB & $268$ MB & $2.1$ GB \\
 
 % ---------------------------------------------------------------------------
 \section{Implementación}
+\label{sec:impl}
 % ---------------------------------------------------------------------------
 
 \subsection{Stack y estructura}
@@ -484,7 +493,7 @@ Memoria total (2 buffers) & $33$ MB & $268$ MB & $2.1$ GB \\
   \item \texttt{tests/hello.cpp} y \texttt{tests/halo.cpp}: tests de humo.
   \item \texttt{docker/Dockerfile}: entorno reproducible.
   \item \texttt{scripts/}: build, run, scaling y figuras.
-  \item \texttt{docs/JUSTIFICACION\_GAS\_IDEAL.md}: justificación física.
+  \item \texttt{docs/mediciones/}: tiempos medidos (CSV).
 \end{itemize}
 
 \subsection{Compilación y ejecución}
@@ -492,8 +501,8 @@ Memoria total (2 buffers) & $33$ MB & $268$ MB & $2.1$ GB \\
 \begin{lstlisting}[language=bash,style=cpp]
 docker build -t hpc-lab2:latest -f docker/Dockerfile .
 ./scripts/docker_shell.sh bash -lc './scripts/build.sh'
-OMP_NUM_THREADS=4 mpirun -np 4 --bind-to none \
-    ./build/gas 256 1000 4 0 gas
+OMP_NUM_THREADS=8 mpirun -np 4 --bind-to none \
+    ./build/gas 256 200 8 0 gas
 \end{lstlisting}
 
 Con OpenMPI 4.x es obligatorio compilar con \texttt{-DOMPI\_SKIP\_MPICXX}
@@ -506,8 +515,10 @@ evita que OpenMPI ate cada rank a un núcleo y ahogue a los hilos.
 GEOM=chamber P_RATIO=10 RAMP=8 \
 GAS=neon DX_MM=1 T0_K=300 P0_ATM=1 \
 OMP_NUM_THREADS=4 mpirun -np 4 --bind-to none \
-    ./build/gas 256 1000 4 100 chamber
+    ./build/gas 128 150 4 50 chamber
 \end{lstlisting}
+
+Es la corrida de la cámara que se muestra en la figura~\ref{fig:slices}.
 
 Las variables principales son \texttt{N}, \texttt{pasos}, \texttt{hilos},
 \texttt{cada\_cuanto\_vtk} y \texttt{prefijo} (posicionales), y
@@ -518,6 +529,7 @@ Las variables principales son \texttt{N}, \texttt{pasos}, \texttt{hilos},
 
 % ---------------------------------------------------------------------------
 \section{Validación}
+\label{sec:valid}
 % ---------------------------------------------------------------------------
 
 \subsection{Conservación de invariantes}
@@ -547,6 +559,9 @@ Para la misma malla y cantidad de pasos, los archivos \texttt{.vti} de $P=1$ y
 $P=4$ son \textbf{idénticos byte a byte}, tanto en la esfera como en la cámara.
 Esto confirma que la descomposición, los halos y el \emph{gather} de salida no
 alteran la física. La comparación se hace con \texttt{cmp}.
+Además, el test de halos (\texttt{tests/halo.cpp}) termina con 0 errores en
+los 4 ranks, y el test híbrido (\texttt{tests/hello.cpp}) confirma que, con
+$4\times4$, cada rank usa 4 hilos OpenMP.
 
 \subsection{Salida VTK}
 
@@ -566,12 +581,13 @@ de $x=80$ mm: esa es la banda densa del paso 100.}
 
 % ---------------------------------------------------------------------------
 \section{Resultados}
+\label{sec:resultados}
 % ---------------------------------------------------------------------------
 
 \subsection{Rendimiento}
 
 La tabla~\ref{tab:perf} resume el tiempo del loop para $N=512$ y $200$ pasos en
-una laptop AMD Ryzen 7 PRO 4750U (8 núcleos, 16 hilos), dentro de Docker y sin
+una laptop AMD Ryzen 7 PRO 4750U (8 núcleos físicos, 16 hilos lógicos), dentro de Docker y sin
 VTK. Se eligió $N=512$ en lugar de $N=256$ para que cada hilo tuviera más
 trabajo por paso. Cada combinación de esta tabla se midió una vez.
 
@@ -584,18 +600,18 @@ sin VTK).}
 \toprule
 $P$ & $T$ & hilos totales & tiempo (s) & speedup \\
 \midrule
-1 & 1  & 1  & 173.99 & 1.00 \\
-1 & 2  & 2  & 93.45  & 1.86 \\
-1 & 4  & 4  & 51.94  & 3.35 \\
-1 & 8  & 8  & 32.51  & \textbf{5.35} \\
-1 & 16 & 16 & 33.56  & 5.18 \\
-2 & 2  & 4  & 57.53  & 3.02 \\
-2 & 4  & 8  & 33.09  & 5.26 \\
-2 & 8  & 16 & 38.02  & 4.58 \\
-4 & 2  & 8  & 38.76  & 4.49 \\
-4 & 4  & 16 & 35.17  & 4.95 \\
-8 & 1  & 8  & 38.10  & 4.57 \\
-8 & 2  & 16 & 40.42  & 4.30 \\
+1 & 1  & 1  & 173{,}99 & 1{,}00 \\
+1 & 2  & 2  & 93{,}45  & 1{,}86 \\
+1 & 4  & 4  & 51{,}94  & 3{,}35 \\
+1 & 8  & 8  & 32{,}51  & \textbf{5{,}35} \\
+1 & 16 & 16 & 33{,}56  & 5{,}18 \\
+2 & 2  & 4  & 57{,}53  & 3{,}02 \\
+2 & 4  & 8  & 33{,}09  & 5{,}26 \\
+2 & 8  & 16 & 38{,}02  & 4{,}58 \\
+4 & 2  & 8  & 38{,}76  & 4{,}49 \\
+4 & 4  & 16 & 35{,}17  & 4{,}95 \\
+8 & 1  & 8  & 38{,}10  & 4{,}57 \\
+8 & 2  & 16 & 40{,}42  & 4{,}30 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -618,7 +634,7 @@ combinación. La tabla~\ref{tab:rep} muestra las repeticiones.}
 \label{fig:comm}
 \end{figure}
 
-\subsection{Repeticiones y configuración $4\times8$}
+\subsection{Repeticiones y configuración \texorpdfstring{$4\times8$}{4×8}}
 \label{sec:rep}
 
 Para conocer la variación entre corridas, $1\times8$, $2\times4$ y $4\times8$ se
@@ -636,9 +652,9 @@ porcentaje.}
 \toprule
 $P$ & $T$ & hilos & mediana (s) & mín. (s) & máx. (s) & speedup & comunicación \\
 \midrule
-1 & 8 & 8  & 32.79 & 29.46 & 34.66 & 5.31 & $0.3\%$ \\
-2 & 4 & 8  & 34.03 & 31.98 & 38.89 & 5.11 & $2.0\%$ \\
-4 & 8 & 32 & 38.96 & 37.70 & 39.41 & 4.47 & $6.8\%$ \\
+1 & 8 & 8  & 32{,}79 & 29{,}46 & 34{,}66 & 5{,}31 & $0{,}3\%$ \\
+2 & 4 & 8  & 34{,}03 & 31{,}98 & 38{,}89 & 5{,}11 & $2{,}0\%$ \\
+4 & 8 & 32 & 38{,}96 & 37{,}70 & 39{,}41 & 4{,}47 & $6{,}8\%$ \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -664,10 +680,9 @@ encuentran cerca de $x=80$ mm a los $80\,\mu$s, y la densidad vuelve a subir ah�
 hasta unas $2.7$ partículas/celda a los $140\,\mu$s. La
 figura~\ref{fig:metrics} resume densidad máxima del perfil, centro de masa,
 ancho RMS y fracción de masa con $x\ge0.25N$, a la que el gas llega tanto por la
-interfaz como por el borde periódico. La animación de la
-evolución está en \texttt{docs/figs/evolution\_chamber.gif}.
+interfaz como por el borde periódico.
 
-\begin{figure}[H]
+\begin{figure}[tbp]
 \centering
 \includegraphics[width=0.88\textwidth]{spacetime_chamber.png}
 \caption{Diagrama espacio-temporal de la cámara $10{:}1$ con \texttt{RAMP=8}.
@@ -676,7 +691,7 @@ $x$. La línea punteada es la interfaz inicial.}
 \label{fig:spacetime}
 \end{figure}
 
-\begin{figure}[H]
+\begin{figure}[tbp]
 \centering
 \includegraphics[width=\textwidth]{evolution_chamber.png}
 \caption{Métricas globales de la cámara: máximo del perfil, centro de masa,
@@ -685,6 +700,7 @@ ancho RMS y fracción de masa con $x\ge 0.25N$.}
 \end{figure}
 
 \subsection{Discusión}
+\label{sec:discusion}
 
 \begin{itemize}[leftmargin=*]
   \item Agregar hilos ayuda hasta ocupar los 8 núcleos físicos: $1\times8$ logra
@@ -695,22 +711,17 @@ ancho RMS y fracción de masa con $x\ge 0.25N$.}
         $5.11\times$: es $3.8\%$ más lento que $1\times8$, una diferencia menor
         que la variación entre corridas. Es el mejor híbrido medido y supera a
         usar solo procesos BSP, $8\times1$ ($4.57\times$, una corrida).
-  \item La comunicación es $\approx2\%$ del loop en $2\times4$, pero
+  \item La comunicación es $2\%$ del loop en $2\times4$ (mediana de cinco
+        corridas; $1.1\%$ en la corrida de la figura~\ref{fig:comm}), pero
         $\approx12.6\%$ en $4\times2$. El volumen no lo explica: $4\times4$ y
         $4\times8$ envían lo mismo por proceso y marcan $\approx3.7\%$ y
-        $\approx6.8\%$. En $4\times2$ la fase de comunicación más larga toma
+        $\approx6.8\%$ (mediana). En $4\times2$ la fase de comunicación más larga toma
         $4.9$ s; el proceso más lento calcula $37.4$ s de los $38.8$ s totales y
         comunica a lo más $1.4$ s, así que unos $3.5$ s son espera al proceso más
         lento. En $4\times4$ esa espera es de $0.35$ s.
-  \item Los datos no muestran que un tamaño mayor favorezca siempre al híbrido. Al pasar de $N=256$ a
-        $N=512$, $2\times4$ sube de $3.32\times$ a $5.26\times$ y $4\times2$ de
-        $3.15\times$ a $4.49\times$, pero $4\times4$ baja de $5.24\times$ a
-        $4.95\times$ y $8\times2$ de $5.09\times$ a $4.30\times$. Son mediciones
-        de una corrida, con una variación que en $2\times4$ llegó a $14\%$
-        respecto de la mediana.
   \item Con 16 y 32 hilos no se mejora el tiempo de $1\times8$: $1\times16$
         ($5.18\times$), $4\times4$ ($4.95\times$), $2\times8$ ($4.58\times$),
-        $4\times8$ ($4.47\times$) y $8\times2$ ($4.30\times$). La máquina tiene
+        $4\times8$ ($4.47\times$, mediana) y $8\times2$ ($4.30\times$). La máquina tiene
         solo 8 núcleos físicos.
   \item Evaluar la escalabilidad de $4\times8$ requiere un equipo con 32 núcleos. El
         tamaño propuesto es $N=1024$, con $2P/N$ menor que $1\%$
@@ -741,9 +752,6 @@ Trabajo futuro:
   \item Medir $4\times8$ con $N=1024$ en un equipo con 32 núcleos, para evaluar
         su escalabilidad, y completar \emph{weak scaling}.
   \item Agregar paredes reflectantes para un recipiente cerrado.
-  \item Evaluar un LGA térmico (partícula en reposo, energía) para expansión
-        adiabática.
-  \item Exportar presión/velocidad al VTK y generar animaciones 3D.
   \item Optimizar el streaming (eliminar ramas, \texttt{-march=native},
         vectorización) y explorar descomposición 2D/3D.
 \end{enumerate}
@@ -813,8 +821,9 @@ influyeron en la implementación:
 \section{Reproducibilidad}
 \label{ap:repro}
 
-Comandos para construir el entorno, ejecutar los tests, repetir las mediciones de
-la tabla~\ref{tab:perf} y regenerar las figuras.
+Comandos para construir el entorno, ejecutar los tests y repetir las mediciones
+de las tablas~\ref{tab:perf} y~\ref{tab:rep}. Los pasos para regenerar las
+figuras están en el \texttt{README.md} del código.
 
 \begin{lstlisting}[language=bash,style=cpp]
 # entorno
@@ -831,9 +840,14 @@ docker build -t hpc-lab2:latest -f docker/Dockerfile .
    CONFIGS="1x1 1x2 1x4 1x8 1x16 2x2 2x4 2x8 4x2 4x4 8x1 8x2" \
    ./scripts/scaling.sh'
 
-# figuras (requiere los .vti y los CSV en data/figs)
-python3 scripts/make_figures.py
-python3 scripts/plot_evolution.py
+# repeticiones (tabla 6): 1x8, 2x4 y 4x8, cinco veces intercaladas
+./scripts/docker_shell.sh bash -lc \
+  'N=512 STEPS=200 \
+   CONFIGS="1x8 2x4 4x8 1x8 2x4 4x8 1x8 2x4 4x8 1x8 2x4 4x8 1x8 2x4 4x8" \
+   ./scripts/scaling.sh'
+# 4x8 con N=1024 (una corrida)
+./scripts/docker_shell.sh bash -lc \
+  'N=1024 STEPS=200 CONFIGS="4x8" ./scripts/scaling.sh'
 \end{lstlisting}
 
 \end{document}

@@ -61,11 +61,11 @@ núcleo, lo que dejaría a sus hilos compitiendo por él.
 ### Pruebas
 
 ```bash
-./scripts/docker_shell.sh bash -lc 'mpirun -np 4 --bind-to none ./build/hello 8'
-./scripts/docker_shell.sh bash -lc 'mpirun -np 4 --bind-to none ./build/halo_test 8'
+./scripts/docker_shell.sh bash -lc 'mpirun -np 4 --bind-to none ./build/hello 4'
+./scripts/docker_shell.sh bash -lc 'mpirun -np 4 --bind-to none ./build/halo_test 4'
 ```
 
-La primera debe mostrar 8 hilos en cada uno de los 4 procesos. La segunda,
+La primera debe mostrar 4 hilos en cada uno de los 4 procesos. La segunda,
 `errores=0` en todos.
 
 ## Uso del programa

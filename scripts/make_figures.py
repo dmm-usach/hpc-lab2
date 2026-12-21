@@ -129,7 +129,7 @@ def save_scaling():
     ax1.tick_params(axis="x", rotation=45)
     ax1.grid(axis="y", alpha=0.3)
     for i, t in enumerate(times):
-        ax1.text(i, t + 2.5, f"{t:.1f}", ha="center", fontsize=8)
+        ax1.text(i, t + 2.5, _es(t, 1), ha="center", fontsize=8)
 
     speed = [base / t for t in times]
     ax2.plot([1, 8], [1, 8], "k--", lw=1, label="ideal (8 núcleos)")
@@ -162,7 +162,7 @@ def save_scaling():
     ax.set_ylim(0, max(frac) * 1.18)
     ax.grid(axis="y", alpha=0.3)
     for i, f in enumerate(frac):
-        ax.text(i, f + 0.3, f"{f:.1f}%", ha="center", fontsize=8)
+        ax.text(i, f + 0.3, f"{_es(f, 1)} %", ha="center", fontsize=8)
     fig.savefig(os.path.join(OUT, "comm_fraction.png"), dpi=180)
     plt.close(fig)
 

@@ -36,7 +36,7 @@ La masa inicial y final coinciden (`delta=0`) y el momento también se conserva.
 
 - Con solo 8 núcleos físicos, `4×8` (32 hilos) no mejora a `1×8`: los hilos
   lógicos comparten núcleos y la barrera BSP pesa más. Es lo esperado y sirve
-  para justificar un nodo de 32 hilos para el objetivo `4×8`.
+  para justificar un equipo de 32 núcleos al evaluar `4×8`.
 - `N=1024` completa correctamente con `4×8` y la comunicación baja a ~2.3%
   del tiempo total.
 - Las corridas se hicieron con aplicaciones de escritorio abiertas, por lo que
